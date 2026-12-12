@@ -1,0 +1,255 @@
+/* scope.js - oscilloscope view: draws the settled waveform computed by engine.js. */
+
+const SCOPE_STYLE = {
+  bgTop: "#140f2b",
+  bgBottom: "#0c0819",
+  minorGrid: "rgba(167,139,250,0.08)",
+  majorGrid: "rgba(167,139,250,0.22)",
+  axis: "rgba(221,214,254,0.55)",
+  label: "#a7a0cc",
+  vin: "#a78bfa",
+  vout: "#34d399",
+  ref: "#f87171",
+};
+
+/* Pick a 1-2-5 division size so the vertical axis has about five divisions per half. */
+function scopeNiceStep(range) {
+  const raw = range / 5;
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const f = raw / mag;
+  const nice = f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10;
+  return nice * mag;
+}
+
+// time/div choices (ms). The screen is 10 divisions wide, like a bench oscilloscope.
+const SCOPE_TIMEBASES = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20];
+function scopeTimeDiv() {
+  if (!SCOPE_TIMEBASES.includes(state.timeDiv)) state.timeDiv = 5;   // 5 ms/div: 50 ms = 2.5 cycles at 50 Hz
+  return state.timeDiv;
+}
+function setTimeDiv(v) { state.timeDiv = +v; renderScope(); }
+
+// adds the time/div selector to the scope header the first time the scope is drawn
+function ensureTimebaseControl() {
+  if ($("scopeTimebase")) return;
+  const head = document.querySelector(".scope-head");
+  if (!head) return;
+  const wrap = document.createElement("label");
+  wrap.className = "scope-tb";
+  wrap.innerHTML = `Time/div <select id="scopeTimebase" onchange="setTimeDiv(this.value)">
+    ${SCOPE_TIMEBASES.map(t => `<option value="${t}" ${t === scopeTimeDiv() ? "selected" : ""}>${t} ms</option>`).join("")}
+  </select>`;
+  head.appendChild(wrap);
+}
+
+function scopeFormatMs(ms) {
+  return (Math.round(ms * 100) / 100) + " ms";
+}
+
+function scopeFormatVolts(v) {
+  const r = Math.round(v * 100) / 100;
+  return (r > 0 ? "+" : "") + (Object.is(r, -0) ? 0 : r) + " V";
+}
+
+function renderScope() {
+  const cv = $("scopeCanvas");
+  if (!cv) return;
+
+  const cssW = cv.clientWidth || 640;
+  const cssH = 250;
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(cssW * dpr);
+  cv.height = Math.round(cssH * dpr);
+  cv.style.height = cssH + "px";
+  const ctx = cv.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  const W = cssW, H = cssH;
+  const padL = 58, padR = 18, padT = 22, padB = 30;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+
+  // background
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, SCOPE_STYLE.bgTop);
+  bg.addColorStop(1, SCOPE_STYLE.bgBottom);
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, W, H);
+
+  ensureTimebaseControl();
+  const sim = state.simResult;
+  const { comps } = activeBoard();
+  const ac = comps.find(c => c.type === "ac_v");
+  const probe = comps.find(c => c.type === "probe");
+
+  if (!sim || sim.faults.length) {
+    drawScopeMessage(ctx, W, H, sim && sim.faults.length ? "Fix the circuit fault to see the waveform" : "Waiting for circuit…");
+    $("scopeReadout").textContent = "";
+    return;
+  }
+
+  if (!ac || !sim.wave) {
+    drawDcScope(ctx, W, H, padL, padR, padT, padB, sim, probe);
+    return;
+  }
+
+  const vp = sim.vp;
+  const wave = sim.wave;
+  const N = wave.vout.length;
+  let peak = Math.abs(vp);
+  wave.vout.forEach(v => { peak = Math.max(peak, Math.abs(v)); });
+  const step = scopeNiceStep(2 * peak * 1.15);
+  const span = Math.ceil((peak * 1.15) / step) * step;   // symmetric axis: -span .. +span
+
+  // real time axis: 10 divisions of time/div, so a higher frequency shows more cycles
+  const timeDiv = scopeTimeDiv();
+  const windowMs = timeDiv * 10;
+  const freq = sim.freq;
+  const periodMs = 1000 / freq;
+  const cycles = windowMs / periodMs;
+  const X = frac => padL + frac * plotW;                  // frac 0..1 across the time window
+  const Y = v => padT + plotH / 2 - (v / span) * (plotH / 2);
+
+  // minor and major graticule
+  ctx.lineWidth = 1;
+  for (let v = -span; v <= span + 1e-9; v += step / 2) {
+    const major = Math.abs(v / step - Math.round(v / step)) < 1e-6;
+    ctx.strokeStyle = major ? SCOPE_STYLE.majorGrid : SCOPE_STYLE.minorGrid;
+    ctx.beginPath();
+    ctx.moveTo(padL, Y(v) + 0.5);
+    ctx.lineTo(padL + plotW, Y(v) + 0.5);
+    ctx.stroke();
+  }
+  for (let i = 0; i <= 10; i++) {
+    const x = Math.round(X(i / 10)) + 0.5;
+    ctx.strokeStyle = i % 5 === 0 ? SCOPE_STYLE.majorGrid : SCOPE_STYLE.minorGrid;
+    ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + plotH); ctx.stroke();
+  }
+
+  // axes
+  ctx.strokeStyle = SCOPE_STYLE.axis;
+  ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.moveTo(padL, padT); ctx.lineTo(padL, padT + plotH); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(padL, Y(0)); ctx.lineTo(padL + plotW, Y(0)); ctx.stroke();
+
+  // labels
+  ctx.font = "600 11px system-ui, -apple-system, Segoe UI, Roboto, sans-serif";
+  ctx.fillStyle = SCOPE_STYLE.label;
+  ctx.textAlign = "right";
+  ctx.textBaseline = "middle";
+  for (let v = -span; v <= span + 1e-9; v += step) {
+    ctx.fillText(scopeFormatVolts(v), padL - 7, Y(v));
+  }
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
+  for (let i = 0; i <= 10; i += 2) {
+    ctx.fillText(scopeFormatMs(i * timeDiv), X(i / 10), padT + plotH + 8);
+  }
+
+  // reference lines at +Vmax and -Vmax (dashed, as on the lecture slides)
+  ctx.save();
+  ctx.setLineDash([5, 4]);
+  ctx.strokeStyle = SCOPE_STYLE.ref;
+  ctx.globalAlpha = 0.75;
+  ctx.lineWidth = 1.1;
+  [vp, -vp].forEach(lvl => {
+    ctx.beginPath(); ctx.moveTo(padL, Y(lvl)); ctx.lineTo(padL + plotW, Y(lvl)); ctx.stroke();
+  });
+  ctx.restore();
+  ctx.fillStyle = SCOPE_STYLE.ref;
+  ctx.textAlign = "left";
+  ctx.fillText("+Vmax", padL + plotW - 44, Y(vp) - 9);
+  ctx.fillText("-Vmax", padL + plotW - 44, Y(-vp) + 9);
+
+  // traces: the settled cycle repeated across the time window
+  const M = Math.min(20000, Math.max(Math.round(plotW * 2), Math.round(cycles * 96)));
+  const sampleAt = (samples, frac) => {
+    const ph = (frac * cycles) % 1;               // position inside one period, 0..1
+    const fi = ph * N, i0 = Math.floor(fi) % N, i1 = (i0 + 1) % N, t = fi - Math.floor(fi);
+    return samples[i0] + (samples[i1] - samples[i0]) * t;
+  };
+  const traceTo = (samples, color, width, dash, glow) => {
+    const pts = [];
+    for (let j = 0; j <= M; j++) pts.push([X(j / M), Y(sampleAt(samples, j / M))]);
+    const path = () => {
+      ctx.beginPath();
+      pts.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
+    };
+    ctx.save();
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    ctx.setLineDash(dash || []);
+    if (glow) {
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 10;
+    }
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    path();
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  traceTo(wave.vin, SCOPE_STYLE.vin, 1.5, [6, 4], false);
+  traceTo(wave.vout, SCOPE_STYLE.vout, 2.6, [], true);
+
+  // legend
+  ctx.font = "700 12px system-ui, -apple-system, Segoe UI, Roboto, sans-serif";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  drawLegendItem(ctx, padL + 8, 11, SCOPE_STYLE.vin, "Vi (input)", true);
+  drawLegendItem(ctx, padL + 118, 11, SCOPE_STYLE.vout, "Vo (output)", false);
+
+  // readout
+  let vmax = -Infinity, vmin = Infinity;
+  wave.vout.forEach(v => { vmax = Math.max(vmax, v); vmin = Math.min(vmin, v); });
+  $("scopeReadout").textContent =
+    `f = ${freq} Hz  |  T = ${scopeFormatMs(periodMs)}  |  Vo: max ${scopeFormatVolts(vmax)}, min ${scopeFormatVolts(vmin)}  |  Vi ±${vp.toFixed(1)} V`;
+  if (cycles > plotW / 6) {
+    ctx.fillStyle = "#fbbf24"; ctx.textAlign = "right"; ctx.textBaseline = "top";
+    ctx.font = "600 11px system-ui, sans-serif";
+    ctx.fillText(`${Math.round(cycles)} cycles on screen: choose a smaller time/div`, padL + plotW - 6, padT + 4);
+  }
+}
+
+function drawLegendItem(ctx, x, y, color, label, dashed) {
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 2.4;
+  ctx.setLineDash(dashed ? [5, 3] : []);
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 22, y); ctx.stroke();
+  ctx.restore();
+  ctx.fillStyle = "#ede9ff";
+  ctx.fillText(label, x + 30, y);
+}
+
+function drawScopeMessage(ctx, W, H, text) {
+  ctx.fillStyle = "#a7a0cc";
+  ctx.font = "600 13px system-ui, -apple-system, Segoe UI, Roboto, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, W / 2, H / 2);
+}
+
+/* No AC source on the board: show the steady DC level at the probe. */
+function drawDcScope(ctx, W, H, padL, padR, padT, padB, sim, probe) {
+  const plotH = H - padT - padB;
+  const v = probe && sim.nl.outNode >= 0 ? sim.V[sim.nl.outNode] : 0;
+  const span = Math.max(6, Math.ceil(Math.abs(v) / 2) * 2 + 2);
+  const Y = val => padT + plotH / 2 - (val / span) * (plotH / 2);
+
+  ctx.strokeStyle = SCOPE_STYLE.majorGrid;
+  ctx.beginPath(); ctx.moveTo(padL, Y(0)); ctx.lineTo(W - padR, Y(0)); ctx.stroke();
+
+  ctx.save();
+  ctx.shadowColor = SCOPE_STYLE.vout;
+  ctx.shadowBlur = 10;
+  ctx.strokeStyle = SCOPE_STYLE.vout;
+  ctx.lineWidth = 2.6;
+  ctx.beginPath(); ctx.moveTo(padL, Y(v)); ctx.lineTo(W - padR, Y(v)); ctx.stroke();
+  ctx.restore();
+
+  $("scopeReadout").textContent = probe
+    ? `DC level at Vo = ${scopeFormatVolts(v)}`
+    : "Press [P] to place a Vo probe and measure the voltage";
+}

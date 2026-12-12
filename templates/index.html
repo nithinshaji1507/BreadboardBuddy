@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CircuitCraft | Interactive Electronics Lab</title>
+<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/theme-pro.css">
+</head>
+<body>
+<div class="shell">
+  <header>
+    <div class="brand" onclick="state.mode='home';renderAll()" style="cursor:pointer" title="Back to the welcome page">
+      <span class="logo">⚡</span><span>CircuitCraft</span><span class="brand-sub">Electronics Lab</span>
+    </div>
+    <nav class="top-controls" aria-label="Main">
+      <button id="homeBtn" class="pill-btn">🏠 Home</button>
+      <button id="modeLabBtn" class="pill-btn">📘 Learn &amp; Build</button>
+      <button id="modeQuizBtn" class="pill-btn">📝 Quizzes</button>
+      <span class="nav-sep"></span>
+      <button id="themeBtn" class="pill-btn ghost" title="Switch between Twilight and Daylight themes">☀️ Daylight</button>
+      <button id="helpBtn" class="pill-btn ghost" title="View all keyboard shortcuts"><kbd>?</kbd> Shortcuts</button>
+      <div class="student-box" title="Your progress and quiz scores are saved under this ID">👤 <input id="studentId" value="BIT_ECE_01" maxlength="40" aria-label="Student ID"></div>
+    </nav>
+  </header>
+
+  <div class="main-grid">
+    <aside class="sidebar">
+      <div class="track-switch">
+        <button id="trackAnalog" class="track-btn active">Analog</button>
+        <button id="trackDigital" class="track-btn">Digital</button>
+      </div>
+      <div id="topicList" class="topic-list"></div>
+    </aside>
+
+    <main id="workspace"></main>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<!-- AI LAB TUTOR WIDGET -->
+<button id="chatFab" class="chat-fab">🤖 AI Lab Tutor</button>
+<div id="chatDock" class="chat-dock">
+  <div class="chat-head">
+    <div>
+      <div style="font-weight:800;font-size:13.5px">🤖 AI Electronics Lab Tutor</div>
+      <div style="font-size:11px;color:#c4b5fd">Sees your live circuit and explains it</div>
+    </div>
+    <button id="chatClose" style="background:none;border:0;color:#ddd6fe;font-size:16px" aria-label="Close tutor">✕</button>
+  </div>
+  <div id="chatMsgs" class="chat-msgs">
+    <div class="msg bot">Hi! I'm watching your active workbench. If a waveform looks flat, a 74xx IC isn't responding, or you're stuck wiring a clipper/clamper, ask me anytime!</div>
+  </div>
+  <div class="chat-chips">
+    <button class="chip" data-q="Check my circuit for errors">🔍 Check my circuit</button>
+    <button class="chip" data-q="Explain this circuit formula">📐 Explain formula</button>
+    <button class="chip" data-q="Show 74xx IC pinouts">🔌 74xx Pinouts</button>
+  </div>
+  <form id="chatForm" class="chat-form">
+    <input id="chatInput" maxlength="1000" placeholder="Ask about your circuit or waveform..." autocomplete="off">
+    <button class="btn primary" type="submit">Send</button>
+  </form>
+</div>
+
+<div id="helpModal" class="modal-bg">
+  <div class="modal-card">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h2 style="margin:0;font-size:18px">⌨️ Tinkercad Workbench Keyboard Shortcuts</h2>
+      <button class="btn" id="helpClose">✕</button>
+    </div>
+    <p style="font-size:12.5px;color:var(--mut);margin:6px 0 0">Press any shortcut key while on the board to place or edit components instantly at your mouse cursor:</p>
+    <div class="sc-grid">
+      <div class="sc-row"><span>Add Resistor</span><kbd>R</kbd></div>
+      <div class="sc-row"><span>Add Capacitor</span><kbd>C</kbd></div>
+      <div class="sc-row"><span>Add 1N4007 Diode</span><kbd>D</kbd></div>
+      <div class="sc-row"><span>Add Zener Diode</span><kbd>Z</kbd></div>
+      <div class="sc-row"><span>Add DC Supply / VB</span><kbd>V</kbd></div>
+      <div class="sc-row"><span>Add AC Source (Vi)</span><kbd>A</kbd></div>
+      <div class="sc-row"><span>Add Ground (0 V)</span><kbd>G</kbd></div>
+      <div class="sc-row"><span>Add Vo Scope Probe</span><kbd>P</kbd></div>
+      <div class="sc-row"><span>Add SPST Switch</span><kbd>S</kbd></div>
+      <div class="sc-row"><span>Add 5mm LED</span><kbd>L</kbd></div>
+      <div class="sc-row"><span>Add NPN Transistor</span><kbd>T</kbd></div>
+      <div class="sc-row"><span>Add 7805 Regulator</span><kbd>8</kbd></div>
+      <div class="sc-row"><span>7400 NAND / 7402 NOR</span><span><kbd>1</kbd> / <kbd>2</kbd></span></div>
+      <div class="sc-row"><span>7404 NOT / 7408 AND</span><span><kbd>3</kbd> / <kbd>4</kbd></span></div>
+      <div class="sc-row"><span>7432 OR / 7486 XOR</span><span><kbd>5</kbd> / <kbd>6</kbd></span></div>
+      <div class="sc-row"><span>7483 4-Bit Adder</span><kbd>7</kbd></div>
+      <div class="sc-row"><span>Flip Diode / Polarity</span><kbd>F</kbd></div>
+      <div class="sc-row"><span>Toggle Selected Switch</span><kbd>Space</kbd></div>
+      <div class="sc-row"><span>Delete Selected Part</span><kbd>Del</kbd></div>
+      <div class="sc-row"><span>Cancel Wire / Deselect</span><kbd>Esc</kbd></div>
+    </div>
+  </div>
+</div>
+
+<script src="/static/circuit-data.js"></script>
+<script src="/static/engine.js"></script>
+<script src="/static/board.js"></script>
+<script src="/static/scope.js"></script>
+<script src="/static/schematic.js"></script>
+<script src="/static/switch-logic.js"></script>
+<script src="/static/kmap.js"></script>
+<script src="/static/logic-lab.js"></script>
+<script src="/static/app.js"></script>
+</body>
+</html>

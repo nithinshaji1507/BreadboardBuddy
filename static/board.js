@@ -1,0 +1,502 @@
+/* Circuit board: component artwork, wiring, inspector, oscilloscope and board interactions. */
+
+const BOARD_W = 680;
+const BOARD_H = 465;
+
+function isDarkTheme() {
+  return document.documentElement.getAttribute("data-theme") === "dark";
+}
+
+/* ---------- live circuit analysis (runs on every edit) ---------- */
+function runCircuitSolver() {
+  const { comps, wires } = activeBoard();
+  const nl = buildNetlist(comps, wires);
+  const faults = [];
+  const warnings = [];
+
+  if (!comps.some(c => c.type === "gnd")) {
+    faults.push("Missing Ground (GND): Press [G] to add a Ground reference.");
+  }
+  comps.forEach(c => {
+    if (c.type === "dc_v" || c.type === "ac_v") {
+      if (nl.find(`${c.id}.p`) === nl.find(`${c.id}.n`)) {
+        faults.push(`SHORT CIRCUIT DETECTED on ${COMP_DEFS[c.type].name} (${c.id}): + and - terminals are shorted with 0 Ω! Current → ∞ A.`);
+      }
+    }
+  });
+
+  const ac = comps.find(c => c.type === "ac_v");
+  const vp = ac ? (Number(ac.props.vp) || 5) : 0;
+  const freq = ac ? (Number(ac.props.freq) || 50) : 50;
+
+  // DC operating point: used for LED current and IC supply checks.
+  const V = solveDC(nl, vp);
+  const vAt = i => (i >= 0 ? V[i] : 0);
+
+  const ledStatuses = {};
+  nl.elements.forEach(el => {
+    if (el.type === "led") {
+      const vd = vAt(el.n.a) - vAt(el.n.k);
+      const vf = ledType(el.props.color).vf;
+      const curMa = vd >= vf ? ((vd - vf) / ENGINE.RON_LED) * 1000 : 0;
+      ledStatuses[el.id] = { on: curMa > 1.5, burnt: curMa > 35, curMa };
+      if (curMa > 35) faults.push(`OVER-CURRENT ON LED (${el.id}): ${curMa.toFixed(0)} mA flowing (max 30 mA)! Press [R] to add a 330 Ω series resistor.`);
+    }
+    if (el.type.startsWith("ic74")) {
+      const is83 = el.type === "ic7483";
+      const vcc = vAt(el.n[is83 ? "vcc" : "p14"]) - vAt(el.n[is83 ? "gnd" : "p7"]);
+      const part = el.props.part;
+      if (vcc > 5.8) faults.push(`OVERVOLTAGE DAMAGE on ${part}: VCC is ${vcc.toFixed(1)} V (max 5.5 V)!`);
+      else if (vcc < 4.2) warnings.push(`Unpowered IC (${part}): Connect Pin 14 (VCC) to +5 V and Pin 7 (GND) to 0 V.`);
+    }
+  });
+
+  // Settled time-domain waveform for AC circuits, computed once per edit.
+  const wave = ac && faults.length === 0 ? simulateSteady(nl, freq, vp) : null;
+
+  state.simResult = { nl, V, faults, warnings, ledStatuses, wave, vp, freq };
+  renderBoard();
+  renderScope();
+}
+
+/* ---------- component artwork ---------- */
+function getResistorBands(ohms) {
+  const colors = ["#1e293b","#78350f","#dc2626","#ea580c","#eab308","#16a34a","#2563eb","#7c3aed","#64748b","#f8fafc"];
+  let r = Math.max(1, Math.round(ohms));
+  let exp = 0;
+  while (r >= 100) { r = Math.round(r / 10); exp++; }
+  const d1 = Math.floor(r / 10) % 10;
+  const d2 = r % 10;
+  return [colors[d1] || colors[1], colors[d2] || colors[0], colors[Math.min(9, exp)] || colors[2]];
+}
+
+function formatOhms(r) {
+  return r >= 1000 ? (r / 1000).toFixed(r % 1000 === 0 ? 0 : 1) + " kΩ" : r + " Ω";
+}
+
+function renderComponentArt(c, def, sim, stroke, sw, isDark) {
+  const labelFill = isDark ? "#ddd6fe" : "#334155";
+  let g = "";
+  if (c.type === "res") {
+    const [b1, b2, b3] = getResistorBands(c.props.r);
+    g += `<line x1="4" y1="20" x2="88" y2="20" stroke="#94a3b8" stroke-width="3"/>
+          <path d="M 18 11 Q 22 9 28 12 L 64 12 Q 70 9 74 11 L 74 29 Q 70 31 64 28 L 28 28 Q 22 31 18 29 Z" fill="#e6cfa7" stroke="${stroke}" stroke-width="${sw}"/>
+          <rect x="25" y="12" width="5" height="16" fill="${b1}"/>
+          <rect x="35" y="12" width="5" height="16" fill="${b2}"/>
+          <rect x="45" y="12" width="5" height="16" fill="${b3}"/>
+          <rect x="61" y="12" width="4" height="16" fill="#d97706"/>
+          <text x="46" y="38" text-anchor="middle" font-size="9" font-weight="800" fill="${labelFill}">${formatOhms(c.props.r)}</text>`;
+  } else if (c.type === "cap") {
+    g += `<line x1="4" y1="23" x2="76" y2="23" stroke="#94a3b8" stroke-width="3"/>
+          <rect x="20" y="7" width="40" height="32" rx="6" fill="#1d4ed8" stroke="${stroke}" stroke-width="${sw}"/>
+          <rect x="49" y="7" width="8" height="32" rx="2" fill="#93c5fd"/>
+          <text x="53" y="27" text-anchor="middle" font-size="11" font-weight="900" fill="#1e3a8a">−</text>
+          <text x="35" y="27" text-anchor="middle" font-size="9.5" font-weight="800" fill="#fff">${c.props.c}µF</text>`;
+  } else if (c.type === "diode" || c.type === "zener") {
+    const bodyFill = c.type === "zener" ? "#ea580c" : "#1e293b";
+    g += `<line x1="4" y1="21" x2="82" y2="21" stroke="#94a3b8" stroke-width="3"/>
+          <rect x="20" y="10" width="46" height="22" rx="4" fill="${bodyFill}" stroke="${stroke}" stroke-width="${sw}"/>
+          <rect x="54" y="10" width="7" height="22" fill="#e2e8f0"/>
+          <polygon points="34,15 34,27 46,21" fill="#94a3b8"/>
+          <text x="43" y="39" text-anchor="middle" font-size="8.5" font-weight="800" fill="${labelFill}">${c.type === "zener" ? "Vz " + c.props.vz + "V" : "1N4007"}</text>`;
+  } else if (c.type === "led") {
+    const st = sim.ledStatuses[c.id] || {};
+    const glow = st.burnt ? "#1e293b" : (st.on ? c.props.color : (isDark ? "#334155" : "#e2e8f0"));
+    g += `<line x1="4" y1="24" x2="24" y2="24" stroke="#94a3b8" stroke-width="3"/>
+          <line x1="52" y1="24" x2="72" y2="24" stroke="#94a3b8" stroke-width="3"/>
+          ${st.on && !st.burnt ? `<circle cx="38" cy="24" r="22" fill="${c.props.color}" opacity="0.32"/>` : ""}
+          <circle cx="38" cy="24" r="14" fill="${glow}" stroke="${stroke}" stroke-width="${sw}"/>
+          <circle cx="33" cy="19" r="3.5" fill="#fff" opacity="0.65"/>
+          ${st.burnt ? `<text x="38" y="29" text-anchor="middle" font-size="14">💥</text>` : ""}`;
+  } else if (c.type === "dc_v") {
+    g += `<rect width="${def.w}" height="${def.h}" rx="7" fill="#172a46" stroke="${stroke}" stroke-width="${sw}"/>
+          <rect x="0" y="0" width="24" height="${def.h}" rx="7" fill="#d97706"/>
+          <text x="49" y="25" text-anchor="middle" font-size="11" font-weight="800" fill="#f8fafc">${c.props.v} V</text>
+          <text x="49" y="40" text-anchor="middle" font-size="9" font-weight="700" fill="#93c5fd">DC SUPPLY</text>`;
+  } else if (c.type === "ac_v") {
+    g += `<rect width="${def.w}" height="${def.h}" rx="7" fill="#0f233f" stroke="${stroke}" stroke-width="${sw}"/>
+          <path d="M 14 28 Q 22 12 30 28 T 46 28" fill="none" stroke="#38bdf8" stroke-width="2.5"/>
+          <text x="44" y="46" text-anchor="middle" font-size="9.5" font-weight="800" fill="#bae6fd">${c.props.vp}Vp ${c.props.freq}Hz</text>`;
+  } else if (c.type === "gnd") {
+    const gCol = isDark ? "#a78bfa" : "#1e293b";
+    g += `<line x1="28" y1="4" x2="28" y2="22" stroke="${gCol}" stroke-width="3"/>
+          <line x1="12" y1="22" x2="44" y2="22" stroke="${gCol}" stroke-width="3"/>
+          <line x1="18" y1="29" x2="38" y2="29" stroke="${gCol}" stroke-width="3"/>
+          <line x1="24" y1="36" x2="32" y2="36" stroke="${gCol}" stroke-width="3"/>`;
+  } else if (c.type === "sw") {
+    g += `<rect width="${def.w}" height="${def.h}" rx="7" fill="#1e3554" stroke="${stroke}" stroke-width="${sw}"/>
+          <rect x="14" y="10" width="54" height="18" rx="4" fill="#0b1628"/>
+          <rect x="${c.props.closed ? 42 : 17}" y="12" width="23" height="14" rx="3" fill="${c.props.closed ? "#22c55e" : "#ef4444"}"
+                onclick="event.stopPropagation();toggleSwitch('${c.id}')" style="cursor:pointer"/>
+          <text x="41" y="40" text-anchor="middle" font-size="9" font-weight="800" fill="#f8fafc"
+                onclick="event.stopPropagation();toggleSwitch('${c.id}')" style="cursor:pointer">${c.props.closed ? "ON [Space]" : "OFF [Space]"}</text>`;
+  } else if (c.type === "npn") {
+    g += `<line x1="4" y1="35" x2="34" y2="35" stroke="#94a3b8" stroke-width="3"/>
+          <line x1="50" y1="24" x2="62" y2="6" stroke="#94a3b8" stroke-width="3"/>
+          <line x1="50" y1="46" x2="62" y2="64" stroke="#94a3b8" stroke-width="3"/>
+          <path d="M 32 16 A 20 20 0 1 1 32 54 Z" fill="#172a46" stroke="${stroke}" stroke-width="${sw}"/>
+          <text x="44" y="38" text-anchor="middle" font-size="9" font-weight="800" fill="#f8fafc">2N2222</text>`;
+  } else if (c.type === "reg78xx") {
+    g += `<rect x="12" y="0" width="70" height="14" rx="2" fill="#cbd5e1" stroke="#64748b"/>
+          <circle cx="47" cy="7" r="3.5" fill="#0f172a"/>
+          <rect y="12" width="${def.w}" height="${def.h - 12}" rx="4" fill="#172a46" stroke="${stroke}" stroke-width="${sw}"/>
+          <text x="${def.w / 2}" y="42" text-anchor="middle" fill="#fff" font-size="12" font-weight="800">${c.props.model}</text>`;
+  } else if (c.type.startsWith("ic74")) {
+    g += `<rect y="6" width="${def.w}" height="${def.h - 12}" rx="4" fill="#162844" stroke="${stroke}" stroke-width="${sw}"/>
+          <path d="M 0 ${def.h / 2 - 6} A 6 6 0 0 1 0 ${def.h / 2 + 6}" fill="#0b1628"/>
+          <text x="${def.w / 2}" y="${def.h / 2 + 4}" text-anchor="middle" fill="#f8fafc" font-size="12" font-weight="800">${c.props.part}</text>`;
+  } else if (c.type === "probe") {
+    g += `<rect width="${def.w}" height="${def.h}" rx="8" fill="#064e3b" stroke="#34d399" stroke-width="2"/>
+          <text x="${def.w / 2 + 4}" y="${def.h / 2 + 4}" text-anchor="middle" fill="#a7f3d0" font-size="11.5" font-weight="800">Vo Scope</text>`;
+  }
+  return g;
+}
+
+/* ---------- workbench layout ---------- */
+// parts shown before searching; everything else (ICs, transistor, zener, regulator) is found by search
+const PALETTE_CORE = ["dc_v", "ac_v", "gnd", "res", "cap", "diode", "led", "sw", "probe"];
+const PALETTE_WORDS = {
+  dc_v: "battery supply dc voltage source", ac_v: "ac signal sine input source generator",
+  gnd: "ground earth 0v", res: "resistor ohm", cap: "capacitor farad", diode: "diode 1n4007 rectifier",
+  zener: "zener diode regulator", led: "led light lamp", sw: "switch spst button", probe: "probe scope output vo",
+  npn: "npn bjt transistor 2n2222", reg78xx: "regulator 7805 7809 7812 power ic",
+  ic7400: "nand ic 74 chip", ic7402: "nor ic 74 chip", ic7404: "not inverter ic 74 chip",
+  ic7408: "and ic 74 chip", ic7432: "or ic 74 chip", ic7486: "xor ic 74 chip", ic7483: "adder 4-bit ic 74 chip",
+};
+
+function paletteButton(type, d) {
+  return `<button class="comp-btn" onclick="addComponent('${type}')" title="Shortcut: [${d.key}]">${d.name}<small>+ Add</small><kbd>${d.key}</kbd></button>`;
+}
+
+function paletteHtml(query) {
+  const q = (query || "").trim().toLowerCase();
+  if (!q) {
+    return `<div class="pal-group">Main components</div><div class="pal-grid">`
+      + PALETTE_CORE.map(t => paletteButton(t, COMP_DEFS[t])).join("")
+      + `</div><p class="pal-hint">Search for ICs (7400, 7408…), the NPN transistor, zener or the 7805 regulator.</p>`;
+  }
+  // every typed word must match the start of a word in the part's name, category or keywords
+  const terms = q.split(/\s+/);
+  const hits = Object.entries(COMP_DEFS).filter(([type, d]) => {
+    const words = `${d.name} ${d.cat} ${type} ${PALETTE_WORDS[type] || ""}`.toLowerCase().split(/[\s/()-]+/);
+    return terms.every(t => words.some(w => w.startsWith(t)));
+  });
+  return hits.length
+    ? `<div class="pal-group">Results</div><div class="pal-grid">${hits.map(([t, d]) => paletteButton(t, d)).join("")}</div>`
+    : `<p class="pal-hint">No parts match "${escapeHtml(query)}".</p>`;
+}
+
+function filterPalette(query) {
+  state.palQuery = query;
+  const list = $("palList");
+  if (list) list.innerHTML = paletteHtml(query);
+}
+
+function renderWorkbenchHtml(topic) {
+  const palHtml = `<input id="palSearch" class="pal-search" type="search" placeholder="🔍 Search parts: IC, transistor, 7805…"
+      value="${escapeHtml(state.palQuery || "")}" oninput="filterPalette(this.value)" aria-label="Search components">
+    <div id="palList">${paletteHtml(state.palQuery)}</div>`;
+
+  const variantDropdown = topic.variants.length > 1
+    ? `<select class="variant-sel" onchange="selectVariant(this.value)">
+        ${topic.variants.map(v => `<option value="${v.id}" ${v.id === state.variantId ? "selected" : ""}>${v.label}</option>`).join("")}
+       </select>`
+    : `<span style="font-weight:700;font-size:12.5px;color:var(--accent)">${topic.variants[0].label}</span>`;
+
+  return `
+    <div id="faultArea"></div>
+    <div class="wb-layout">
+      <div class="palette">${palHtml}</div>
+
+      <div>
+        <div class="canvas-wrap">
+          <div class="toolbar">
+            <div class="tb-group">
+              ${state.boardMode === "reference"
+                ? `${variantDropdown} <button class="btn" onclick="loadPresetInto('reference','${state.variantId}');renderWorkspace()">↺ Reset</button>
+                   <button class="btn view-toggle" onclick="toggleRefView()">${showDiagram() ? "🔌 Breadboard" : "📐 Circuit diagram"}</button>`
+                : `<button class="btn primary" onclick="initBlankSandbox();runCircuitSolver();renderInspector()">↺ Reset Starter Tray</button>
+                   <button class="btn" onclick="copyRefToSandbox()">📋 Copy the ready-made circuit</button>`}
+              <button class="btn danger" onclick="deleteSelected()">Delete <kbd>Del</kbd></button>
+            </div>
+            <button class="btn" onclick="toggleHelpModal(true)"><kbd>?</kbd> All Keys</button>
+          </div>
+          <details class="shortcut-details">
+          <summary>⌨️ Keyboard shortcuts <span>(optional: every action also has a button)</span></summary>
+          <div class="shortcut-bar">
+            <span><kbd>R</kbd> Resistor</span>
+            <span><kbd>C</kbd> Cap</span>
+            <span><kbd>D</kbd> Diode</span>
+            <span><kbd>V</kbd> DC</span>
+            <span><kbd>A</kbd> AC</span>
+            <span><kbd>G</kbd> GND</span>
+            <span><kbd>P</kbd> Probe</span>
+            <span><kbd>1</kbd>–<kbd>7</kbd> 74xx ICs</span>
+            <span><kbd>F</kbd> Flip Diode</span>
+            <span><kbd>Space</kbd> Toggle Switch</span>
+          </div>
+          </details>
+          <svg id="boardSvg" viewBox="0 0 ${BOARD_W} ${BOARD_H}"${showDiagram() ? ' style="display:none"' : ""}></svg>
+          <div id="schematicView" class="schematic-view"${showDiagram() ? "" : " hidden"}></div>
+        </div>
+
+        <div class="scope-box">
+          <div class="scope-head">
+            <span>📈 Oscilloscope <small style="opacity:.7;font-weight:500">(computed live from the circuit)</small></span>
+            <span id="scopeReadout">Purple: input Vi · Green: output Vo</span>
+          </div>
+          <canvas id="scopeCanvas" width="640" height="200"></canvas>
+        </div>
+      </div>
+
+      <div class="inspector" id="inspectorPanel"></div>
+    </div>
+  `;
+}
+
+function copyRefToSandbox() {
+  loadPresetInto("sandbox", state.variantId);
+  renderWorkspace();
+}
+
+/* ---------- wiring & board drawing ---------- */
+function getPinPos(comp, pinId) {
+  const def = COMP_DEFS[comp.type];
+  const pin = def.pins.find(p => p.id === pinId);
+  return pin ? { x: comp.x + pin.dx, y: comp.y + pin.dy } : { x: comp.x, y: comp.y };
+}
+
+/* ---------- wire router ----------
+   Each wire leaves its pin in the pin's natural direction (left, right, up or down),
+   then the router tries many orthogonal paths between the two pin stubs and keeps the
+   cheapest. Cost = length + bends, with heavy penalties for running under a component,
+   for lying on top of another wire, and a smaller one for crossing a wire. */
+const ROUTE = { STUB: 14, GRID: 10, HIT_PART: 4000, OVERLAP: 6, OVERLAP_SAME: 0.6, CROSS: 30, BEND: 8 };
+
+function pinExit(c, pinId) {
+  const def = COMP_DEFS[c.type];
+  const p = def.pins.find(x => x.id === pinId);
+  if (!p) return null;
+  const pos = [c.x + p.dx, c.y + p.dy];
+  const dl = p.dx, dr = def.w - p.dx, du = p.dy, dd = def.h - p.dy;
+  const m = Math.min(dl, dr, du, dd);
+  let stub;
+  if (m === dl) stub = [c.x - ROUTE.STUB, pos[1]];
+  else if (m === dr) stub = [c.x + def.w + ROUTE.STUB, pos[1]];
+  else if (m === du) stub = [pos[0], c.y - ROUTE.STUB];
+  else stub = [pos[0], c.y + def.h + ROUTE.STUB];
+  return { pos, stub };
+}
+
+function routeWires(comps, wires) {
+  const boxes = comps.map(c => {
+    const d = COMP_DEFS[c.type];
+    return { id: c.id, x0: c.x - 3, y0: c.y - 3, x1: c.x + d.w + 3, y1: c.y + d.h + 3 };
+  });
+  const placed = [];   // { a, b, ends } segments of wires already routed
+  const result = [];
+
+  const segHitsBox = (a, b, bx) => {
+    const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]);
+    const y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1]);
+    return x1 > bx.x0 && x0 < bx.x1 && y1 > bx.y0 && y0 < bx.y1;
+  };
+
+  function cost(path, ends) {
+    let c = 0;
+    for (let i = 0; i < path.length - 1; i++) {
+      const a = path[i], b = path[i + 1];
+      const len = Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]);
+      if (len === 0) continue;
+      c += len;
+      const stubSeg = i === 0 || i === path.length - 2;   // pin to stub: allowed inside its own part
+      boxes.forEach(bx => { if (!stubSeg && segHitsBox(a, b, bx)) c += ROUTE.HIT_PART; });
+      const hz = a[1] === b[1];
+      for (const s of placed) {
+        const shz = s.a[1] === s.b[1];
+        const shared = s.ends.some(e => ends.includes(e));
+        if (hz === shz) {
+          // collinear overlap
+          if (hz && Math.abs(a[1] - s.a[1]) < 4) {
+            const o = Math.min(Math.max(a[0], b[0]), Math.max(s.a[0], s.b[0])) - Math.max(Math.min(a[0], b[0]), Math.min(s.a[0], s.b[0]));
+            if (o > 0) c += o * (shared ? ROUTE.OVERLAP_SAME : ROUTE.OVERLAP);
+          } else if (!hz && Math.abs(a[0] - s.a[0]) < 4) {
+            const o = Math.min(Math.max(a[1], b[1]), Math.max(s.a[1], s.b[1])) - Math.max(Math.min(a[1], b[1]), Math.min(s.a[1], s.b[1]));
+            if (o > 0) c += o * (shared ? ROUTE.OVERLAP_SAME : ROUTE.OVERLAP);
+          }
+        } else {
+          // perpendicular crossing
+          const [h0, h1, v] = hz ? [a, b, s] : [s.a, s.b, { a, b }];
+          const vx = v.a[0], hy = h0[1];
+          if (vx > Math.min(h0[0], h1[0]) && vx < Math.max(h0[0], h1[0]) &&
+              hy > Math.min(v.a[1], v.b[1]) && hy < Math.max(v.a[1], v.b[1]) && !shared) c += ROUTE.CROSS;
+        }
+      }
+    }
+    return c + (path.length - 2) * ROUTE.BEND;
+  }
+
+  const simplify = pts => pts.filter((p, i) => {
+    if (i === 0 || i === pts.length - 1) return true;
+    const a = pts[i - 1], b = pts[i + 1];
+    if (p[0] === a[0] && p[1] === a[1]) return false;
+    return !((a[0] === p[0] && p[0] === b[0]) || (a[1] === p[1] && p[1] === b[1]));
+  });
+
+  wires.forEach((w, idx) => {
+    const [c1Id, p1Id] = w.from.split(".");
+    const [c2Id, p2Id] = w.to.split(".");
+    const c1 = comps.find(c => c.id === c1Id), c2 = comps.find(c => c.id === c2Id);
+    if (!c1 || !c2) return;
+    const A = pinExit(c1, p1Id), B = pinExit(c2, p2Id);
+    if (!A || !B) return;
+    const [s1, s2] = [A.stub, B.stub];
+    const cands = [
+      [s1, [s2[0], s1[1]], s2],
+      [s1, [s1[0], s2[1]], s2],
+    ];
+    const G = ROUTE.GRID;
+    const lo = v => Math.floor(v / G) * G;
+    const xs = [], ys = [];
+    for (let x = lo(Math.min(s1[0], s2[0])) - 80; x <= Math.max(s1[0], s2[0]) + 80; x += G) xs.push(x);
+    for (let y = lo(Math.min(s1[1], s2[1])) - 80; y <= Math.max(s1[1], s2[1]) + 80; y += G) ys.push(y);
+    xs.forEach(x => cands.push([s1, [x, s1[1]], [x, s2[1]], s2]));
+    ys.forEach(y => cands.push([s1, [s1[0], y], [s2[0], y], s2]));
+
+    const ends = [w.from, w.to];
+    let best = null, bestC = Infinity;
+    cands.forEach(mid => {
+      const raw = [A.pos, ...mid, B.pos];          // cost the raw path so the pin stubs stay separate
+      const c = cost(raw, ends);
+      if (c < bestC) { bestC = c; best = simplify(raw); }
+    });
+    for (let i = 0; i < best.length - 1; i++) placed.push({ a: best[i], b: best[i + 1], ends });
+    result.push({ pts: best, w, idx });
+  });
+  return result;
+}
+
+// the reference board can show the textbook circuit diagram instead of the breadboard
+function showDiagram() {
+  return state.boardMode === "reference" && state.refView === "diagram";
+}
+
+function renderBoard() {
+  if (window.Schematic) Schematic.refresh();
+  const svg = $("boardSvg");
+  if (!svg) return;
+  const { comps, wires } = activeBoard();
+  const sim = state.simResult || { V: {}, find: x => x, faults: [], warnings: [], ledStatuses: {} };
+  const isDark = isDarkTheme();
+  // board colours follow the active theme
+  const css = getComputedStyle(document.documentElement);
+  const boardBg = css.getPropertyValue("--board").trim();
+  const gridCol = css.getPropertyValue("--grid-line").trim();
+  const dotCol = css.getPropertyValue("--grid-dot").trim();
+
+  const fa = $("faultArea");
+  if (fa) {
+    if (sim.faults.length) fa.innerHTML = sim.faults.map(f => `<div class="fault-banner fault-bad">🚨 ${escapeHtml(f)}</div>`).join("");
+    else if (sim.warnings.length) fa.innerHTML = sim.warnings.map(w => `<div class="fault-banner fault-warn">⚠️ ${escapeHtml(w)}</div>`).join("");
+    else fa.innerHTML = state.boardMode === "reference"
+      ? `<div class="fault-banner fault-ok">✅ <b>Circuit is working.</b> Click any part to change its value, flip a switch, or press <b>📐 Circuit diagram</b> to see the textbook drawing.</div>`
+      : `<div class="fault-banner fault-ok">✏️ <b>Your own board.</b> Add parts from the left, then click two pins to join them with a wire. Stuck? Ask the 🤖 AI Lab Tutor.</div>`;
+  }
+
+  let out = `<defs>
+    <pattern id="bgrid" width="20" height="20" patternUnits="userSpaceOnUse">
+      <path d="M 20 0 L 0 0 0 20" fill="none" stroke="${gridCol}" stroke-width="1"/>
+      <circle cx="0" cy="0" r="1" fill="${dotCol}"/>
+    </pattern>
+  </defs>
+  <rect width="${BOARD_W}" height="${BOARD_H}" fill="${boardBg}"/>
+  <rect width="${BOARD_W}" height="${BOARD_H}" fill="url(#bgrid)"/>`;
+
+  routeWires(comps, wires).forEach(({ pts, w, idx }) => {
+    const d = "M " + pts.map(p => `${p[0]} ${p[1]}`).join(" L ");
+    out += `<path class="wire-line" d="${d}" stroke="${w.color || "#38bdf8"}" stroke-linejoin="round" onclick="removeWire(${idx})" title="Click to delete wire"/>`;
+  });
+
+  comps.forEach(c => {
+    const def = COMP_DEFS[c.type];
+    const sel = c.id === state.selectedCompId;
+    const stroke = sel ? "#fbbf24" : (isDark ? "#6d5fb3" : "#334155");
+    const sw = sel ? 2.5 : 1.5;
+
+    out += `<g transform="translate(${c.x},${c.y})" onmousedown="startDrag(event,'${c.id}')" style="cursor:move">`;
+    if (sel) {
+      out += `<rect x="-4" y="-4" width="${def.w + 8}" height="${def.h + 8}" rx="10" fill="none" stroke="#fbbf24" stroke-width="1.8" stroke-dasharray="4 3"/>`;
+    }
+    out += renderComponentArt(c, def, sim, stroke, sw, isDark);
+
+    def.pins.forEach(p => {
+      const key = `${c.id}.${p.id}`;
+      const pinColor = p.id === "g" || p.id === "n" || p.id === "p7" || p.id === "gnd" ? "#475569" : (p.id === "k" ? "#ef4444" : "#0284c7");
+      const pinTextCol = c.type.startsWith("ic74") || c.type === "reg78xx" ? "#e2e8f0" : (isDark ? "#c4b5fd" : "#475569");
+      out += `<circle class="pin ${state.pendingPin === key ? "selected" : ""}" cx="${p.dx}" cy="${p.dy}" r="4.8" fill="${pinColor}" stroke="#fff" stroke-width="1.3"
+                onmousedown="event.stopPropagation();clickPin('${key}')" title="${c.id} Pin ${p.label}"/>
+              <text x="${p.dx}" y="${p.dy < 15 ? p.dy + 13 : p.dy - 7}" text-anchor="middle" font-size="8" font-weight="700" fill="${pinTextCol}">${p.label}</text>`;
+    });
+    out += `</g>`;
+  });
+
+  svg.innerHTML = out;
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+}
+
+/* ---------- inspector ---------- */
+function renderInspector() {
+  const panel = $("inspectorPanel");
+  if (!panel) return;
+  const { comps } = activeBoard();
+  const c = comps.find(x => x.id === state.selectedCompId);
+  if (!c) {
+    panel.innerHTML = `<h3 style="margin-top:0">Component Inspector</h3><p style="font-size:12.5px;color:var(--mut)">Click any component on the board to edit its value, or press <kbd>?</kbd> to view all keyboard shortcuts.</p>`;
+    return;
+  }
+  const def = COMP_DEFS[c.type];
+  let fields = "";
+
+  if (c.type === "dc_v") fields += `<div class="insp-field"><label>Bias / Supply Voltage VB (V)</label><input type="number" step="0.5" value="${c.props.v}" onchange="updateProp('${c.id}','v',+this.value)"></div>`;
+  if (c.type === "ac_v") {
+    fields += `<div class="insp-field"><label>Peak Input Voltage Vm (V)</label><input type="number" step="0.5" min="0.5" value="${c.props.vp}" onchange="updateProp('${c.id}','vp',+this.value)"></div>`;
+    fields += `<div class="insp-field"><label>Frequency (Hz)</label><input type="number" step="10" min="1" value="${c.props.freq}" onchange="updateProp('${c.id}','freq',+this.value)"></div>`;
+  }
+  if (c.type === "res") fields += `<div class="insp-field"><label>Resistance RL (Ω)</label><input type="number" step="100" min="1" value="${c.props.r}" onchange="updateProp('${c.id}','r',+this.value)"></div>`;
+  if (c.type === "cap") fields += `<div class="insp-field"><label>Capacitance C (µF)</label><input type="number" step="1" min="0.01" value="${c.props.c}" onchange="updateProp('${c.id}','c',+this.value)"></div>`;
+  if (c.type === "diode") {
+    fields += `<div class="insp-field"><label>Forward Voltage Drop Vf (V)</label><input type="number" step="0.1" value="${c.props.vf}" onchange="updateProp('${c.id}','vf',+this.value)"></div>`;
+    fields += `<button class="btn primary" style="width:100%;margin-bottom:8px" onclick="flipDiode('${c.id}')">⇄ Flip Diode Direction <kbd>F</kbd></button>`;
+  }
+  if (c.type === "zener") {
+    fields += `<div class="insp-field"><label>Zener Voltage Vz (V)</label><input type="number" step="0.1" value="${c.props.vz}" onchange="updateProp('${c.id}','vz',+this.value)"></div>`;
+    fields += `<button class="btn primary" style="width:100%;margin-bottom:8px" onclick="flipDiode('${c.id}')">⇄ Flip Zener Direction <kbd>F</kbd></button>`;
+  }
+  if (c.type === "reg78xx") {
+    fields += `<div class="insp-field"><label>Regulator Model</label><select onchange="updateProp('${c.id}','model',this.value)">
+      <option value="7805" ${c.props.model === "7805" ? "selected" : ""}>7805 (+5.0 V)</option>
+      <option value="7809" ${c.props.model === "7809" ? "selected" : ""}>7809 (+9.0 V)</option>
+      <option value="7812" ${c.props.model === "7812" ? "selected" : ""}>7812 (+12.0 V)</option>
+    </select></div>`;
+  }
+  if (c.type === "led") {
+    const cur = ledType(c.props.color);
+    fields += `<div class="insp-field"><label>LED colour (sets forward voltage Vf)</label><select onchange="updateProp('${c.id}','color',this.value)">
+      ${Object.values(LED_TYPES).map(t => `<option value="${t.hex}" ${t === cur ? "selected" : ""}>${t.name} (Vf = ${t.vf} V)</option>`).join("")}
+    </select></div>`;
+    const st = (state.simResult && state.simResult.ledStatuses || {})[c.id];
+    if (st) fields += `<div style="font-size:12px;color:var(--mut);margin-bottom:8px">Current: <b>${st.curMa.toFixed(1)} mA</b> (aim for about 10 to 20 mA)</div>`;
+  }
+  if (c.type === "sw") {
+    fields += `<button class="btn primary" style="width:100%;margin-bottom:8px" onclick="toggleSwitch('${c.id}')">Toggle Switch <kbd>Space</kbd></button>`;
+  }
+
+  panel.innerHTML = `
+    <h3 style="margin-top:0">${def.name} (${c.id})</h3>
+    ${fields}
+    <div style="font-size:11.5px;color:var(--mut);margin-top:8px">Shortcut key: <kbd>${def.key}</kbd> • Delete: <kbd>Del</kbd></div>
+  `;
+}

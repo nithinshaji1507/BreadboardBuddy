@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+electronics_hub.db
+.env
+.venv/
+venv/
+.vscode/

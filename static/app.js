@@ -1,0 +1,811 @@
+/* CircuitCraft app controller: state, navigation, editing, quizzes, tutor chat, startup. */
+
+const $ = id => document.getElementById(id);
+
+let state = {
+  topics: [],
+  track: "analog",
+  topicId: "clipper-circuits",
+  variantId: "clip_ser_pos_pbias",
+  boardMode: "reference",
+  labView: "board",     // "board" = breadboard workbench, "switchsim" = switch-logic simulator
+  refView: "board",     // reference board: "board" = breadboard, "diagram" = circuit diagram
+  mode: "home",         // "home" = welcome page, "lab" = learn & build, "quiz" = self-check
+  subtab: "basics",     // "basics" = learn the idea, "builder" = try it in the lab
+  progress: {},
+  boards: { reference: { comps: [], wires: [] }, sandbox: { comps: [], wires: [] } },
+  selectedCompId: null,
+  pendingPin: null,
+  dragging: null,
+  cursorPos: { x: 260, y: 180 },
+  simResult: null,
+  quizAnswers: {},      // `${topicId}_${qi}` -> chosen option index (locked once chosen)
+  quizSubmitted: {},    // topicId -> true once the score has been saved
+};
+
+function studentId() {
+  return $("studentId").value.trim() || "BIT_ECE_01";
+}
+
+function activeBoard() { return state.boards[state.boardMode]; }
+
+function showToast(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.remove("show"), 1800);
+}
+
+function toggleHelpModal(open) {
+  $("helpModal").classList.toggle("open", open);
+}
+
+/* ================= THEME ================= */
+function toggleTheme() {
+  const html = document.documentElement;
+  const next = html.getAttribute("data-theme") === "dark" ? "light" : "dark";
+  html.setAttribute("data-theme", next);
+  $("themeBtn").textContent = next === "dark" ? "☀️ Daylight" : "🌙 Twilight";
+  localStorage.setItem("cc_theme", next);
+  if (state.mode === "lab" && state.subtab === "builder") { renderBoard(); renderScope(); }
+}
+
+function initTheme() {
+  const saved = localStorage.getItem("cc_theme") || "dark";
+  document.documentElement.setAttribute("data-theme", saved);
+  $("themeBtn").textContent = saved === "dark" ? "☀️ Daylight" : "🌙 Twilight";
+}
+
+/* ================= AI TUTOR CHAT ================= */
+function toggleChat() {
+  const dock = $("chatDock");
+  dock.classList.toggle("open");
+  if (dock.classList.contains("open")) $("chatInput").focus();
+}
+
+let chatBusy = false;
+
+function sendQuickChat(text) {
+  $("chatInput").value = text;
+  sendChat();
+}
+
+async function sendChat() {
+  const inp = $("chatInput");
+  const text = inp.value.trim();
+  if (!text || chatBusy) return;
+  chatBusy = true;
+  inp.value = "";
+  appendChatMsg("user", text);
+  appendChatMsg("bot", "Thinking…", "pending");
+
+  const b = activeBoard();
+  const sim = state.simResult || { faults: [], warnings: [] };
+  try {
+    const res = await fetch("/api/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        message: text,
+        topic_id: state.topicId,
+        context: {
+          boardMode: state.boardMode,
+          variantId: state.variantId,
+          comps: b.comps,
+          wires: b.wires,
+          faults: sim.faults,
+          warnings: sim.warnings,
+          ...(state.labView === "switchsim" ? { switchSim: SwitchLogic.snapshot() } : {}),
+          ...(state.labView === "logicsim" ? { logicSim: LogicLab.snapshot() } : {}),
+          ...(state.labView === "kmap" ? { kmap: KMap.snapshot() } : {}),
+        },
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Server error");
+    replacePendingMsg(data.reply || "Try checking your ground and component pin connections.");
+  } catch (err) {
+    replacePendingMsg("Could not reach the tutor server. Check that the Flask app is running.");
+  } finally {
+    chatBusy = false;
+  }
+}
+
+function appendChatMsg(role, text, extraClass) {
+  const box = $("chatMsgs");
+  const div = document.createElement("div");
+  div.className = "msg " + role + (extraClass ? " " + extraClass : "");
+  div.textContent = text;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+function replacePendingMsg(text) {
+  const pending = document.querySelector("#chatMsgs .msg.pending");
+  if (pending) {
+    pending.classList.remove("pending");
+    pending.textContent = text;
+  } else {
+    appendChatMsg("bot", text);
+  }
+}
+
+/* ================= PROGRESS ================= */
+async function loadProgress() {
+  try {
+    const res = await fetch(`/api/progress/${encodeURIComponent(studentId())}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    state.progress = await res.json();
+  } catch (err) {
+    state.progress = {};
+    showToast("Could not load saved progress");
+  }
+}
+
+async function toggleComplete(topicId) {
+  const next = !state.progress[topicId];
+  state.progress[topicId] = next;
+  renderSidebar();
+  try {
+    const res = await fetch(`/api/progress/${encodeURIComponent(studentId())}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ topic_id: topicId, completed: next }),
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  } catch (err) {
+    state.progress[topicId] = !next; // roll back the optimistic update
+    renderSidebar();
+    showToast("Could not save progress");
+  }
+  renderAll();   // refresh the header button, sidebar progress and welcome page
+}
+
+/* ================= BOARD STATE ================= */
+function loadPresetInto(targetMode, presetKey) {
+  const p = PRESETS[presetKey] || PRESETS.ohms_law;
+  state.boards[targetMode] = {
+    comps: JSON.parse(JSON.stringify(p.comps)),
+    wires: JSON.parse(JSON.stringify(p.wires)),
+  };
+  if (state.boardMode === targetMode) {
+    state.selectedCompId = state.boards[targetMode].comps[0]?.id || null;
+    state.pendingPin = null;
+    runCircuitSolver();
+  }
+}
+
+function initBlankSandbox() {
+  state.boards.sandbox = {
+    comps: [
+      { id: "vi_user", type: "ac_v", x: 45, y: 150, props: { vp: 5, freq: 50 } },
+      { id: "vo_user", type: "probe", x: 520, y: 120, props: {} },
+      { id: "gnd_user", type: "gnd", x: 260, y: 330, props: {} },
+    ],
+    wires: [{ from: "vi_user.n", to: "gnd_user.g", color: "#94a3b8" }],
+  };
+}
+
+function switchBoardMode(newMode) {
+  state.labView = "board";
+  state.boardMode = newMode;
+  state.selectedCompId = activeBoard().comps[0]?.id || null;
+  state.pendingPin = null;
+  runCircuitSolver();
+  renderWorkspace();
+}
+
+function toggleRefView() {
+  state.refView = state.refView === "diagram" ? "board" : "diagram";
+  state.pendingPin = null;
+  renderWorkspace();
+}
+
+function selectVariant(vId) {
+  state.variantId = vId;
+  state.boardMode = "reference";
+  loadPresetInto("reference", vId);
+  renderWorkspace();
+}
+
+/* ================= EDITING ================= */
+function addComponent(type) {
+  addComponentAt(type, 170 + Math.floor(Math.random() * 170), 110 + Math.floor(Math.random() * 150));
+}
+
+function addComponentAt(type, x, y) {
+  const { comps } = activeBoard();
+  const id = `${type}_${Math.floor(100 + Math.random() * 900)}`;
+  const clampedX = Math.max(20, Math.min(520, Math.round(x / 10) * 10));
+  const clampedY = Math.max(20, Math.min(380, Math.round(y / 10) * 10));
+  comps.push({
+    id, type, x: clampedX, y: clampedY,
+    props: JSON.parse(JSON.stringify(COMP_DEFS[type].props)),
+  });
+  state.selectedCompId = id;
+  runCircuitSolver();
+  renderInspector();
+}
+
+function updateProp(id, key, val) {
+  const c = activeBoard().comps.find(x => x.id === id);
+  if (!c) return;
+  if (typeof val === "number" && !Number.isFinite(val)) return; // ignore empty/invalid numeric input
+  c.props[key] = val;
+  runCircuitSolver();
+  renderInspector();
+}
+
+function toggleSwitch(id) {
+  const c = activeBoard().comps.find(x => x.id === id);
+  if (c) { c.props.closed = !c.props.closed; runCircuitSolver(); renderInspector(); }
+}
+
+function flipDiode(id) {
+  const { wires } = activeBoard();
+  wires.forEach(w => {
+    if (w.from === `${id}.a`) w.from = `${id}.k`;
+    else if (w.from === `${id}.k`) w.from = `${id}.a`;
+    if (w.to === `${id}.a`) w.to = `${id}.k`;
+    else if (w.to === `${id}.k`) w.to = `${id}.a`;
+  });
+  runCircuitSolver();
+}
+
+function clickPin(pinKey) {
+  if (!state.pendingPin) { state.pendingPin = pinKey; renderBoard(); return; }
+  if (state.pendingPin !== pinKey) {
+    const wires = activeBoard().wires;
+    const exists = wires.some(w =>
+      (w.from === state.pendingPin && w.to === pinKey) || (w.from === pinKey && w.to === state.pendingPin));
+    if (!exists) {
+      const colors = ["#38bdf8", "#f87171", "#34d399", "#fbbf24", "#a78bfa"];
+      wires.push({ from: state.pendingPin, to: pinKey, color: colors[wires.length % colors.length] });
+    }
+  }
+  state.pendingPin = null;
+  runCircuitSolver();
+}
+
+function removeWire(idx) {
+  activeBoard().wires.splice(idx, 1);
+  runCircuitSolver();
+}
+
+function deleteSelected() {
+  if (!state.selectedCompId) return;
+  const id = state.selectedCompId;
+  const b = activeBoard();
+  b.comps = b.comps.filter(c => c.id !== id);
+  b.wires = b.wires.filter(w => !w.from.startsWith(id + ".") && !w.to.startsWith(id + "."));
+  state.selectedCompId = b.comps[0]?.id || null;
+  runCircuitSolver();
+  renderInspector();
+}
+
+/* ---------- drag & drop ---------- */
+function startDrag(e, id) {
+  state.selectedCompId = id;
+  const c = activeBoard().comps.find(x => x.id === id);
+  if (!c) return;
+  state.dragging = { id, ox: e.clientX - c.x, oy: e.clientY - c.y };
+  renderInspector();
+  renderBoard();
+}
+
+function attachBoardEvents() {
+  const svg = $("boardSvg");
+  if (!svg) return;
+  svg.onmousemove = e => {
+    const rect = svg.getBoundingClientRect();
+    state.cursorPos = {
+      x: ((e.clientX - rect.left) / rect.width) * BOARD_W - 35,
+      y: ((e.clientY - rect.top) / rect.height) * BOARD_H - 20,
+    };
+  };
+}
+
+window.addEventListener("mousemove", e => {
+  if (!state.dragging) return;
+  const c = activeBoard().comps.find(x => x.id === state.dragging.id);
+  if (!c) return;
+  c.x = Math.max(10, Math.min(540, Math.round((e.clientX - state.dragging.ox) / 10) * 10));
+  c.y = Math.max(10, Math.min(390, Math.round((e.clientY - state.dragging.oy) / 10) * 10));
+  renderBoard();
+});
+
+window.addEventListener("mouseup", () => { state.dragging = null; });
+
+/* ---------- keyboard shortcuts ---------- */
+function setupGlobalShortcuts() {
+  window.addEventListener("keydown", e => {
+    const tag = (e.target && e.target.tagName || "").toUpperCase();
+    if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+    if (state.mode !== "lab" || state.subtab !== "builder") return;
+    if (state.labView !== "board") return;       // the simulators have no board shortcuts
+    if (showDiagram() && e.key !== "?") return;  // no editing while the circuit diagram is shown
+
+    const k = e.key.toLowerCase();
+    if (e.key === "?") {
+      e.preventDefault();
+      toggleHelpModal(!$("helpModal").classList.contains("open"));
+      return;
+    }
+    if (e.key === "Escape") {
+      toggleHelpModal(false);
+      if (state.pendingPin) { state.pendingPin = null; renderBoard(); showToast("Wire cancelled"); }
+      else { state.selectedCompId = null; renderBoard(); renderInspector(); }
+      return;
+    }
+    if (e.key === "Delete" || e.key === "Backspace") {
+      e.preventDefault();
+      deleteSelected();
+      showToast("Deleted selected component");
+      return;
+    }
+    if (e.code === "Space") {
+      const c = activeBoard().comps.find(x => x.id === state.selectedCompId);
+      if (c && c.type === "sw") {
+        e.preventDefault();
+        toggleSwitch(c.id);
+        showToast(`Switch ${c.id}: ${c.props.closed ? "ON" : "OFF"}`);
+      }
+      return;
+    }
+    if (k === "f" && state.selectedCompId) {
+      const c = activeBoard().comps.find(x => x.id === state.selectedCompId);
+      if (c && (c.type === "diode" || c.type === "zener")) {
+        e.preventDefault();
+        flipDiode(c.id);
+        showToast("Flipped diode Anode ↔ Cathode");
+        return;
+      }
+    }
+    if (HOTKEY_MAP[k] && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      e.preventDefault();
+      const type = HOTKEY_MAP[k];
+      addComponentAt(type, state.cursorPos.x, state.cursorPos.y);
+      showToast(`Added ${COMP_DEFS[type].name} [${COMP_DEFS[type].key}]`);
+    }
+  });
+}
+
+/* ================= NAVIGATION & RENDERING ================= */
+function renderAll() {
+  const home = state.mode === "home";
+  $("homeBtn").classList.toggle("active", home);
+  $("modeLabBtn").classList.toggle("active", state.mode === "lab");
+  $("modeQuizBtn").classList.toggle("active", state.mode === "quiz");
+  document.querySelector(".main-grid").classList.toggle("home", home);
+  if (home) { renderHome(); return; }
+  renderSidebar();
+  renderWorkspace();
+}
+
+function topicLevel(topic) {
+  const list = state.topics.filter(t => t.track === topic.track);
+  const i = list.indexOf(topic), n = list.length;
+  return i < n / 3 ? "Beginner" : i < (2 * n) / 3 ? "Core" : "Advanced";
+}
+
+function trackProgress(track) {
+  const list = state.topics.filter(t => t.track === track);
+  return { done: list.filter(t => state.progress[t.id]).length, total: list.length, list };
+}
+
+/* ---------- welcome page ---------- */
+const HERO_ART = `
+  <svg class="hero-scope" viewBox="0 0 360 230" role="img" aria-label="An oscilloscope showing a sine wave and its clipped output">
+    <defs>
+      <linearGradient id="heroScreen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b1440"/><stop offset="1" stop-color="#0d0920"/></linearGradient>
+      <pattern id="heroGrid" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M30 0H0V30" fill="none" stroke="rgba(167,139,250,.16)"/></pattern>
+    </defs>
+    <rect x="8" y="8" width="344" height="214" rx="18" fill="url(#heroScreen)" stroke="rgba(167,139,250,.35)"/>
+    <rect x="24" y="30" width="312" height="170" rx="8" fill="url(#heroGrid)"/>
+    <line x1="24" y1="115" x2="336" y2="115" stroke="rgba(167,139,250,.35)"/>
+    <path class="hero-in" pathLength="1000" d="M24 115 C 50 35, 76 35, 102 115 S 154 195, 180 115 S 232 35, 258 115 S 310 195, 336 115" />
+    <path class="hero-out" pathLength="1000" d="M24 115 C 34 84, 44 72, 52 72 L 74 72 C 82 72, 92 84, 102 115 S 154 195, 180 115 C 190 84, 200 72, 208 72 L 230 72 C 238 72, 248 84, 258 115 S 310 195, 336 115" />
+    <text x="30" y="24" class="hero-lbl">Vi (input)</text>
+    <text x="270" y="24" class="hero-lbl out">Vo (clipped)</text>
+  </svg>`;
+
+function renderHome() {
+  const last = state.topics.find(t => t.id === localStorage.getItem("cc_last_topic"));
+  const card = track => {
+    const p = trackProgress(track);
+    const pct = p.total ? Math.round((100 * p.done) / p.total) : 0;
+    return `<div class="path-card">
+      <div class="path-head">
+        <div><div class="path-ico">${track === "analog" ? "〰️" : "🔢"}</div></div>
+        <div style="flex:1">
+          <h3>${track === "analog" ? "Analog Electronics" : "Digital Electronics"}</h3>
+          <p>${track === "analog"
+            ? "Voltages that change smoothly: resistors, diodes, clippers, clampers, filters and transistors."
+            : "Signals that are only 0 or 1: logic gates, Boolean algebra, K-maps, adders and parity."}</p>
+        </div>
+      </div>
+      <div class="path-progress"><div class="tp-bar"><i style="width:${pct}%"></i></div><span>${p.done} of ${p.total} done</span></div>
+      <ol class="path-list">
+        ${p.list.map((t, i) => `<li><button onclick="openTopic('${t.id}')" class="${state.progress[t.id] ? "done" : ""}">
+          <span class="t-num">${state.progress[t.id] ? "✓" : i + 1}</span>
+          <span class="t-title">${escapeHtml(t.title)}</span>
+          <span class="lvl lvl-${topicLevel(t).toLowerCase()}">${topicLevel(t)}</span></button></li>`).join("")}
+      </ol>
+      <button class="btn primary" style="width:100%;margin-top:10px" onclick="startTrack('${track}')">
+        ${p.done ? "Continue" : "Start"} ${track === "analog" ? "Analog" : "Digital"} →</button>
+    </div>`;
+  };
+  $("workspace").innerHTML = `
+    <section class="home">
+      <div class="hero">
+        <div class="hero-text">
+          <span class="eyebrow">Interactive electronics lab · made for first-year engineers</span>
+          <h1>Learn electronics by <span class="grad-text">watching it work</span>.</h1>
+          <p>Each topic starts with a plain-language idea, then lets you build the circuit, flip switches, and watch the waveform change. A short quiz at the end tells you what stuck. No experience needed.</p>
+          <div class="hero-cta">
+            ${last ? `<button class="btn primary big" onclick="openTopic('${last.id}')">↻ Continue: ${escapeHtml(last.title)}</button>` : `<button class="btn primary big" onclick="startTrack('analog')">Start learning →</button>`}
+            <button class="btn big" onclick="startTrack('${last ? (last.track === "analog" ? "digital" : "analog") : "digital"}')">Explore ${last ? (last.track === "analog" ? "Digital" : "Analog") : "Digital"}</button>
+          </div>
+          <div class="hero-stats"><span><b>${state.topics.length}</b> topics</span><span><b>Live</b> circuit simulator</span><span><b>Instant</b> quiz feedback</span></div>
+        </div>
+        <div class="hero-art">${HERO_ART}</div>
+      </div>
+
+      <h2 class="home-h2">How each topic works</h2>
+      <div class="how">
+        <div class="how-card"><span class="how-num">1</span><div class="how-ico">💡</div><h3>Learn the idea</h3><p>A real-world analogy, the steps in order, and the one formula you need.</p></div>
+        <div class="how-card"><span class="how-num">2</span><div class="how-ico">🧪</div><h3>Try it in the lab</h3><p>Flip switches and change values. The circuit, its diagram and the oscilloscope respond instantly.</p></div>
+        <div class="how-card"><span class="how-num">3</span><div class="how-ico">✅</div><h3>Check yourself</h3><p>A few quick questions, each with an explanation, so you know what to revisit.</p></div>
+      </div>
+
+      <h2 class="home-h2">Choose your path</h2>
+      <div class="paths">${card("analog")}${card("digital")}</div>
+
+      <div class="tips">
+        <div class="tip"><b>Go in order.</b> Topics in each path build on the one before.</div>
+        <div class="tip"><b>Stuck?</b> The 🤖 AI Lab Tutor (bottom right) can see your circuit.</div>
+        <div class="tip"><b>Shortcuts are optional.</b> Every action also has a button.</div>
+        <div class="tip"><b>Progress is saved</b> under the Student ID at the top right.</div>
+      </div>
+    </section>`;
+}
+
+function openTopic(id) {
+  const topic = state.topics.find(t => t.id === id);
+  if (!topic) return;
+  state.track = topic.track;
+  state.mode = "lab";
+  selectTopic(id);
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function startTrack(track) {
+  const p = trackProgress(track);
+  const next = p.list.find(t => !state.progress[t.id]) || p.list[0];
+  if (next) openTopic(next.id);
+}
+
+function nextTopic() {
+  const list = state.topics.filter(t => t.track === state.track);
+  const i = list.findIndex(t => t.id === state.topicId);
+  if (i >= 0 && i < list.length - 1) openTopic(list[i + 1].id);
+  else { state.mode = "home"; renderAll(); }
+}
+
+// the three steps every topic follows
+function goStep(step) {
+  if (step === "quiz") state.mode = "quiz";
+  else { state.mode = "lab"; state.subtab = step === "learn" ? "basics" : "builder"; }
+  renderAll();
+}
+
+function topicHeaderHtml(topic) {
+  const step = state.mode === "quiz" ? "quiz" : state.subtab === "basics" ? "learn" : "lab";
+  const list = state.topics.filter(t => t.track === topic.track);
+  const n = list.indexOf(topic) + 1;
+  const stepBtn = (key, num, title, sub) => `
+    <button class="step ${step === key ? "active" : ""}" onclick="goStep('${key}')">
+      <span class="step-num">${num}</span><span class="step-txt"><b>${title}</b><small>${sub}</small></span></button>`;
+  return `
+    <div class="topic-head">
+      <div>
+        <div class="crumbs"><a onclick="state.mode='home';renderAll()">Home</a> › ${topic.track === "analog" ? "Analog" : "Digital"} › Topic ${n} of ${list.length}
+          <span class="lvl lvl-${topicLevel(topic).toLowerCase()}">${topicLevel(topic)}</span></div>
+        <h1>${escapeHtml(topic.title)}</h1>
+        <p>${escapeHtml(topic.summary)}</p>
+      </div>
+      <button class="btn ${state.progress[topic.id] ? "ok" : ""}" onclick="toggleComplete('${topic.id}')">
+        ${state.progress[topic.id] ? "✓ Completed" : "Mark as complete"}
+      </button>
+    </div>
+    <div class="stepper">
+      ${stepBtn("learn", 1, "Learn the idea", "Analogy, steps, formula")}
+      <span class="step-line"></span>
+      ${stepBtn("lab", 2, "Try it in the lab", "Build, simulate, experiment")}
+      <span class="step-line"></span>
+      ${stepBtn("quiz", 3, "Check yourself", `${(topic.quiz || []).length} quick questions`)}
+    </div>`;
+}
+
+function renderSidebar() {
+  $("trackAnalog").className = "track-btn" + (state.track === "analog" ? " active" : "");
+  $("trackDigital").className = "track-btn" + (state.track === "digital" ? " active" : "");
+  const count = tr => state.topics.filter(t => t.track === tr).length;
+  $("trackAnalog").textContent = `Analog (${count("analog")})`;
+  $("trackDigital").textContent = `Digital (${count("digital")})`;
+  const p = trackProgress(state.track);
+  const pct = p.total ? Math.round((100 * p.done) / p.total) : 0;
+  $("topicList").innerHTML = `<div class="track-progress"><div class="tp-bar"><i style="width:${pct}%"></i></div><span>${p.done}/${p.total} done</span></div>`
+    + p.list.map((t, i) => {
+    const done = !!state.progress[t.id];
+    return `<button class="topic-item ${t.id === state.topicId ? "active" : ""}" onclick="selectTopic('${t.id}')">
+      <span class="t-num">${i + 1}</span>
+      <span class="t-title">${escapeHtml(t.title)}</span>
+      <span class="chk-dot ${done ? "done" : ""}" onclick="event.stopPropagation();toggleComplete('${t.id}')" title="Mark completed">${done ? "✓" : ""}</span>
+    </button>`;
+  }).join("");
+}
+
+function selectTopic(id) {
+  state.topicId = id;
+  const topic = state.topics.find(t => t.id === id);
+  if (topic) {
+    state.track = topic.track;
+    if (state.mode === "home") state.mode = "lab";
+    // beginners start with the idea; completed topics open straight in the lab
+    state.subtab = state.progress[id] ? "builder" : "basics";
+    try { localStorage.setItem("cc_last_topic", id); } catch (e) { /* storage may be blocked */ }
+    state.variantId = topic.variants[0].id;
+    state.boardMode = "reference";
+    state.labView = defaultLabView(topic);
+    loadPresetInto("reference", state.variantId);
+  }
+  renderAll();
+}
+
+function renderWorkspace() {
+  const topic = state.topics.find(t => t.id === state.topicId) || state.topics[0];
+  if (!topic) return;
+
+  if (state.mode === "quiz") {
+    renderQuizSection(topic);
+    return;
+  }
+
+  $("workspace").innerHTML = `
+    <div class="panel">
+      ${topicHeaderHtml(topic)}
+      ${state.subtab === "builder" ? `
+      <div class="lab-views">
+        <span class="lab-views-lbl">View:</span>
+        <div class="mode-toggle">
+          ${specialViews(topic).map(v => `<button class="${state.labView === v.key ? "active" : ""}" onclick="openSpecial('${v.key}')">${v.label}</button>`).join("")}
+          ${topic.kmaplab ? "" : `
+          <button class="${state.labView === "board" && state.boardMode === "reference" ? "active" : ""}" onclick="switchBoardMode('reference')">📘 Ready-made circuit</button>
+          <button class="${state.labView === "board" && state.boardMode === "sandbox" ? "active" : ""}" onclick="switchBoardMode('sandbox')">✏️ Build it yourself</button>`}
+        </div>
+      </div>` : ""}
+
+      ${state.subtab === "basics" ? renderBasicsHtml(topic)
+        : activeSpecial(topic) ? activeSpecial(topic).html() : renderWorkbenchHtml(topic)}
+    </div>
+  `;
+
+  const special = state.subtab === "builder" && activeSpecial(topic);
+  if (special) {
+    special.mount();
+  } else if (state.subtab === "builder") {
+    attachBoardEvents();
+    renderBoard();
+    renderInspector();
+    renderScope();
+  }
+}
+
+// interactive simulators a topic can offer beside (or instead of) the breadboard
+function specialViews(topic) {
+  const views = [];
+  if (!topic) return views;
+  if (topic.switchsim) views.push({ key: "switchsim", label: "⚡ Switch Logic Simulator", html: () => SwitchLogic.html(), mount: () => SwitchLogic.mount() });
+  if (topic.logicsim) views.push({ key: "logicsim", label: "⚡ Logic Circuit Simulator", html: () => LogicLab.html(topic.logicsim), mount: () => LogicLab.mount() });
+  if (topic.kmaplab) views.push({ key: "kmap", label: "🗺️ K-Map Lab", html: () => KMap.html(), mount: () => KMap.mount() });
+  return views;
+}
+
+function defaultLabView(topic) {
+  const views = specialViews(topic);
+  return views.length ? views[0].key : "board";
+}
+
+function activeSpecial(topic) {
+  return specialViews(topic).find(v => v.key === state.labView) || null;
+}
+
+function openSpecial(key) {
+  state.labView = key;
+  state.pendingPin = null;
+  renderWorkspace();
+}
+
+function openSwitchSim() { openSpecial("switchsim"); }
+
+function renderBasicsHtml(topic) {
+  return `
+    <div class="learn">
+      <div class="learn-card idea">
+        <div class="learn-ico">💡</div>
+        <div><h3>The big idea</h3><p>${escapeHtml(topic.analogy)}</p></div>
+      </div>
+      <div class="learn-grid">
+        <div class="learn-card">
+          <h3>🧭 How it works, step by step</h3>
+          <ol class="learn-steps">${topic.steps.map(s => `<li>${escapeHtml(s)}</li>`).join("")}</ol>
+        </div>
+        <div class="learn-card">
+          <h3>📐 The key formula</h3>
+          <div class="formula">${escapeHtml(topic.formula)}</div>
+          <p class="learn-hint">No need to memorise it yet: in the lab you'll see each part of it change the output.</p>
+        </div>
+      </div>
+      <div class="learn-next">
+        <div><b>Ready to try it?</b><br><span>Open the lab, change a value and watch what happens.</span></div>
+        <button class="btn primary big" onclick="goStep('lab')">Try it in the lab →</button>
+      </div>
+    </div>
+  `;
+}
+
+/* ================= QUIZZES ================= */
+function renderQuizSection(topic) {
+  const qs = topic.quiz || [];
+  const submitted = !!state.quizSubmitted[topic.id];
+  const allDone = qs.length && qs.every((_, i) => state.quizAnswers[`${topic.id}_${i}`] !== undefined);
+  const score = qs.reduce((n, q, i) => n + (state.quizAnswers[`${topic.id}_${i}`] === q.ans ? 1 : 0), 0);
+  $("workspace").innerHTML = `
+    <div class="panel">
+      ${topicHeaderHtml(topic)}
+      <p style="color:var(--mut);margin:0 0 14px">Pick an answer for each question. You'll see the explanation straight away.${submitted ? " <b>Score saved.</b>" : ""}</p>
+      ${qs.length === 0 ? `<p>No quiz questions for this topic yet.</p>` : ""}
+      ${qs.map((q, qi) => {
+        const chosen = state.quizAnswers[`${topic.id}_${qi}`];
+        const locked = chosen !== undefined;
+        return `<div class="box">
+          <b>Q${qi + 1}. ${escapeHtml(q.q)}</b>
+          <div style="margin-top:8px">
+            ${q.options.map((opt, oi) => {
+              let cls = "quiz-opt";
+              if (locked) {
+                if (oi === q.ans) cls += " correct";
+                else if (oi === chosen) cls += " wrong";
+              }
+              return `<button class="${cls}" ${locked ? "disabled" : ""} onclick="answerQuiz('${topic.id}',${qi},${oi})">${escapeHtml(opt)}</button>`;
+            }).join("")}
+          </div>
+          ${locked ? `<p style="margin-top:8px;font-size:13px;color:var(--accent)">💡 ${escapeHtml(q.exp)}</p>` : ""}
+        </div>`;
+      }).join("")}
+      ${allDone ? `<div class="quiz-result">
+        <div><b>${score} / ${qs.length} correct.</b> ${score === qs.length ? "Great work!" : "Read the explanations above, then try the lab again."}</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn" onclick="goStep('lab')">Back to the lab</button>
+          <button class="btn primary" onclick="nextTopic()">Next topic →</button>
+        </div></div>` : ""}
+    </div>
+  `;
+}
+
+async function answerQuiz(topicId, qi, oi) {
+  const key = `${topicId}_${qi}`;
+  if (state.quizAnswers[key] !== undefined) return; // each question is answered once
+  state.quizAnswers[key] = oi;
+
+  const topic = state.topics.find(t => t.id === topicId);
+  const qs = topic?.quiz || [];
+  const allAnswered = qs.every((_, idx) => state.quizAnswers[`${topicId}_${idx}`] !== undefined);
+
+  if (allAnswered && !state.quizSubmitted[topicId]) {
+    // Save exactly one score per completed attempt.
+    state.quizSubmitted[topicId] = true;
+    const score = qs.reduce((n, q, idx) => n + (state.quizAnswers[`${topicId}_${idx}`] === q.ans ? 1 : 0), 0);
+    try {
+      const res = await fetch(`/api/quiz/${encodeURIComponent(studentId())}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ topic_id: topicId, score, total: qs.length }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      showToast(`Quiz saved: ${score}/${qs.length}`);
+    } catch (err) {
+      state.quizSubmitted[topicId] = false;
+      showToast("Could not save quiz score");
+    }
+  }
+  renderWorkspace();
+}
+
+/* ================= STARTUP ================= */
+function bindEvents() {
+  $("homeBtn").onclick = () => { state.mode = "home"; renderAll(); };
+  $("modeLabBtn").onclick = () => { state.mode = "lab"; renderAll(); };
+  $("modeQuizBtn").onclick = () => { state.mode = "quiz"; renderAll(); };
+  $("trackAnalog").onclick = () => {
+    state.track = "analog";
+    const first = state.topics.find(t => t.track === "analog");
+    if (first) selectTopic(first.id);
+  };
+  $("trackDigital").onclick = () => {
+    state.track = "digital";
+    const first = state.topics.find(t => t.track === "digital");
+    if (first) selectTopic(first.id);
+  };
+  $("studentId").onchange = async () => { await loadProgress(); renderAll(); };
+  $("themeBtn").onclick = toggleTheme;
+  $("helpBtn").onclick = () => toggleHelpModal(true);
+  $("helpClose").onclick = () => toggleHelpModal(false);
+  $("helpModal").onclick = e => { if (e.target === $("helpModal")) toggleHelpModal(false); };
+  $("chatFab").onclick = toggleChat;
+  $("chatClose").onclick = toggleChat;
+  $("chatForm").onsubmit = e => { e.preventDefault(); sendChat(); };
+  document.querySelectorAll(".chat-chips .chip").forEach(btn => {
+    btn.onclick = () => sendQuickChat(btn.dataset.q);
+  });
+}
+
+async function init() {
+  initTheme();
+  bindEvents();
+  setupGlobalShortcuts();
+  try {
+    const res = await fetch("/api/topics");
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    state.topics = await res.json();
+  } catch (err) {
+    $("workspace").innerHTML = `<div class="panel"><b>Could not load course topics.</b> Check that the server is running and reload the page.</div>`;
+    return;
+  }
+  await loadProgress();
+  const saved = localStorage.getItem("cc_last_topic");
+  if (state.topics.some(t => t.id === saved)) state.topicId = saved;
+  const topic = state.topics.find(t => t.id === state.topicId) || state.topics[0];
+  state.track = topic.track;
+  state.topicId = topic.id;
+  state.variantId = topic.variants[0].id;
+  state.labView = defaultLabView(topic);
+  loadPresetInto("reference", state.variantId);
+  initBlankSandbox();
+  runCircuitSolver();
+  renderAll();
+}
+
+// Globals used by inline handlers in generated markup.
+window.toggleSwitch = toggleSwitch;
+window.startDrag = startDrag;
+window.clickPin = clickPin;
+window.removeWire = removeWire;
+window.updateProp = updateProp;
+window.flipDiode = flipDiode;
+window.addComponent = addComponent;
+window.deleteSelected = deleteSelected;
+window.loadPresetInto = loadPresetInto;
+window.initBlankSandbox = initBlankSandbox;
+window.copyRefToSandbox = copyRefToSandbox;
+window.switchBoardMode = switchBoardMode;
+window.selectVariant = selectVariant;
+window.selectTopic = selectTopic;
+window.toggleComplete = toggleComplete;
+window.answerQuiz = answerQuiz;
+window.renderInspector = renderInspector;
+window.runCircuitSolver = runCircuitSolver;
+window.renderWorkspace = renderWorkspace;
+window.openSwitchSim = openSwitchSim;
+window.openSpecial = openSpecial;
+window.openTopic = openTopic;
+window.startTrack = startTrack;
+window.nextTopic = nextTopic;
+window.goStep = goStep;
+window.toggleRefView = toggleRefView;
+window.toggleHelpModal = toggleHelpModal;
+window.toggleTheme = toggleTheme;
+
+init();

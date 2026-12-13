@@ -206,6 +206,15 @@ def build_local_tutor_reply(message, topic, ctx):
                 "Click one pin dot, then click the destination pin dot to draw a wire!"
             )
 
+    if any(k in q for k in ["de morgan", "demorgan", "de-morgan", "complement", "bubble"]):
+        return (
+            "De Morgan's theorems tell you how to break a bar (complement) over a group:\n"
+            "• **1st theorem:** (X + Y)' = X' · Y'  (bar over a sum → product of bars; a NOR is a bubbled AND)\n"
+            "• **2nd theorem:** (X · Y)' = X' + Y'  (bar over a product → sum of bars; a NAND is a bubbled OR)\n"
+            "Memory aid: *break the line, change the sign*.\n\n"
+            "Open the 🔄 Boolean Converter, type your expression and press **Break the bars**: every step names the theorem it used."
+        )
+
     if any(k in q for k in ["pin", "7400", "7402", "7404", "7408", "7432", "7486", "7483", "ic"]):
         return (
             "Here is the quick 74xx IC pinout guide on this board:\n"
@@ -283,7 +292,8 @@ def api_chat():
 
     gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
     if gemini_key:
-        sim_labels = {"switchSim": "Switch-logic simulator", "logicSim": "Logic circuit simulator", "kmap": "K-map lab"}
+        sim_labels = {"switchSim": "Switch-logic simulator", "logicSim": "Logic circuit simulator", "kmap": "K-map lab",
+                      "boolLab": "Boolean converter"}
         switch_note = "".join(
             f"{label} state: {json.dumps(ctx[key])}. "
             for key, label in sim_labels.items() if isinstance(ctx.get(key), dict)

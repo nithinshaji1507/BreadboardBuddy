@@ -412,6 +412,53 @@
       d.dot([q.E[0], bot]);
       return "A = 1 turns Q1 on and pulls Y low; A = 0 leaves RC holding Y high: Y = A'.";
     },
+    // RTL NAND: Q1 and Q2 in series, so the output is pulled low only when both bases are driven
+    dig_rtl_nand(d) {
+      const top = 50, bot = 300;
+      d.bat([60, 70], [60, bot], ["VCC", fmtV(prop("v1", "v", 5))], -1);
+      d.gnd([60, bot]);
+      d.wire([60, 70], [60, top], [420, top]);
+      d.dot([126, top]); d.dot([180, top]);
+      d.res([420, top], [420, 118], ["RC", fmtR(prop("rc", "r", 1000))], -1);
+      const q1 = d.npn([406, 168], "Q1"), q2 = d.npn([406, 252], "Q2");
+      d.wire([420, 118], q1.C);
+      d.dot([420, 126]);
+      d.wire([420, 126], [470, 126]);
+      led(d, [470, 126], [560, 126], "led1", "LED  Y");
+      d.gnd([560, 126]);
+      d.wire(q1.E, q2.C);
+      d.wire(q2.E, [420, bot], [60, bot]);
+      d.sw([180, top], [180, 120], prop("swA", "closed", true), ["A"], "swA", 1);
+      d.wire([180, 120], [180, 168], [230, 168]);
+      d.res([230, 168], q1.B, ["RB", fmtR(prop("rbA", "r", 4700))]);
+      d.sw([126, top], [126, 120], prop("swB", "closed", false), ["B"], "swB", -1);
+      d.wire([126, 120], [126, 252], [230, 252]);
+      d.res([230, 252], q2.B, ["RB", fmtR(prop("rbB", "r", 4700))]);
+      return { note: "Y is pulled low only when Q1 AND Q2 both conduct: Y = (A · B)'. The LED shows Y.", h: 360 };
+    },
+    // RTL NOR: Q1 and Q2 in parallel, so either one pulls the output low
+    dig_rtl_nor(d) {
+      const top = 50;
+      d.bat([60, 70], [60, 250], ["VCC", fmtV(prop("v1", "v", 5))], -1);
+      d.gnd([60, 250]);
+      d.wire([60, 70], [60, top], [450, top]);
+      d.dot([126, top]); d.dot([170, top]);
+      d.res([450, top], [450, 150], ["RC", fmtR(prop("rc", "r", 1000))]);
+      const q1 = d.npn([366, 230], "Q1"), q2 = d.npn([506, 230], "Q2");
+      d.wire(q1.C, [380, 160], [520, 160], q2.C);
+      d.wire([450, 150], [450, 160]);
+      d.dot([450, 160]);
+      led(d, [520, 160], [600, 160], "led1", "LED  Y");
+      d.gnd([600, 160]);
+      d.gnd(q1.E); d.gnd(q2.E);
+      d.sw([170, top], [170, 130], prop("swA", "closed", false), ["A"], "swA", 1);
+      d.wire([170, 130], [170, 230], [200, 230]);
+      d.res([200, 230], q1.B, ["RB", fmtR(prop("rbA", "r", 4700))]);
+      d.sw([126, top], [126, 130], prop("swB", "closed", false), ["B"], "swB", -1);
+      d.wire([126, 130], [126, 315], [420, 315], [420, 230]);
+      d.res([420, 230], q2.B, ["RB", fmtR(prop("rbB", "r", 4700))]);
+      return { note: "Either transistor conducting pulls Y low, so Y = 1 only when A = B = 0: Y = (A + B)'.", h: 360 };
+    },
     // gate-level diagrams drawn by the logic simulator, following the breadboard switches
     dig_half_adder() { return logicDiagram("ha", ["swA", "swB"], "Green LED = Sum (7486 pin 3), yellow LED = Carry (7408 pin 3). VCC = pin 14, GND = pin 7."); },
     dig_half_sub() { return logicDiagram("hs_2ic", ["swA", "swB"], "Green LED = Difference, red LED = Borrow. Borrow = (A ⊕ B)·B, which equals A'B on every row."); },

@@ -99,6 +99,7 @@ async function sendChat() {
           ...(state.labView === "switchsim" ? { switchSim: SwitchLogic.snapshot() } : {}),
           ...(state.labView === "logicsim" ? { logicSim: LogicLab.snapshot() } : {}),
           ...(state.labView === "kmap" ? { kmap: KMap.snapshot() } : {}),
+          ...(state.labView === "boolsim" ? { boolLab: BoolLab.snapshot() } : {}),
         },
       }),
     });
@@ -610,6 +611,7 @@ function specialViews(topic) {
   if (topic.switchsim) views.push({ key: "switchsim", label: "⚡ Switch Logic Simulator", html: () => SwitchLogic.html(), mount: () => SwitchLogic.mount() });
   if (topic.logicsim) views.push({ key: "logicsim", label: "⚡ Logic Circuit Simulator", html: () => LogicLab.html(topic.logicsim), mount: () => LogicLab.mount() });
   if (topic.kmaplab) views.push({ key: "kmap", label: "🗺️ K-Map Lab", html: () => KMap.html(), mount: () => KMap.mount() });
+  if (topic.boolsim) views.push({ key: "boolsim", label: "🔄 Boolean Converter", html: () => BoolLab.html(), mount: () => BoolLab.mount() });
   return views;
 }
 

@@ -77,6 +77,7 @@ function applyTheme(t) {
   const html = document.documentElement;
   html.setAttribute("data-theme", t === "light" ? "light" : "dark");
   html.classList.toggle("ultra", t === "ultra");
+  if (t === "ultra") ensureFingerprint();
   localStorage.setItem("cc_theme", t);
   setThemeIcon(t);
   applyAccent();
@@ -85,6 +86,80 @@ function applyTheme(t) {
   });
   if (state.mode === "lab" && state.subtab === "builder") { renderBoard(); renderScope(); }
 }
+/* Minimal fingerprint texture for ultra dark: concentric, slightly wobbly ridge loops around a core,
+   each with a few short breaks (ridge endings), stroked with a grey gradient and faded at the edges.
+   Seeded, so it looks the same on every visit. */
+function fingerprintSvg() {
+  let seed = 7;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  const cx = 980, cy = 520, rings = 46, steps = 160;
+  let paths = "";
+  for (let i = 0; i < rings; i++) {
+    const base = 9 + i * 12;
+    let d = "";
+    for (let k = 0; k <= steps; k++) {
+      const t = k / steps * Math.PI * 2;
+      // every ridge is a scaled copy of one wobbly, slightly egg-shaped loop, so neighbours never cross
+      const wob = 1 + .045 * Math.sin(3 * t + .6) + .025 * Math.sin(5 * t + 1.3) + .012 * Math.sin(9 * t + 2.1);
+      const egg = Math.sin(t) > 0 ? 1 - .1 * Math.sin(t) ** 2 : 1;      // a little flatter at the bottom
+      const x = cx + base * wob * Math.cos(t);
+      const y = cy + base * 1.28 * wob * egg * Math.sin(t);
+      d += `${k ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`;
+    }
+    // ridge endings: long dashes with a few short gaps, different on every ridge
+    const gaps = [];
+    for (let g = 0; g < 2 + Math.floor(rnd() * 3); g++) gaps.push(Math.round(120 + rnd() * 380), Math.round(6 + rnd() * 16));
+    paths += `<path d="${d}" stroke-dasharray="${gaps.join(" ")}" stroke-dashoffset="${Math.round(rnd() * 400)}"/>`;
+  }
+  return `<svg viewBox="0 0 1400 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="fpGrad" gradientUnits="userSpaceOnUse" x1="300" y1="-100" x2="1300" y2="1000">
+        <stop offset="0" stop-color="#8A8A8A"/><stop offset=".55" stop-color="#4A4A4A"/><stop offset="1" stop-color="#1C1C1C"/>
+      </linearGradient>
+      <radialGradient id="fpFade" cx="${cx / 1400}" cy="${cy / 900}" r=".7">
+        <stop offset=".35" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+      </radialGradient>
+      <mask id="fpMask"><rect width="1400" height="900" fill="url(#fpFade)"/></mask>
+    </defs>
+    <g fill="none" stroke="url(#fpGrad)" stroke-width="1.3" stroke-linecap="round" opacity=".5" mask="url(#fpMask)">${paths}</g>
+  </svg>`;
+}
+function ensureFingerprint() {
+  if (document.querySelector(".fp-bg")) return;
+  const div = document.createElement("div");
+  div.className = "fp-bg";
+  div.innerHTML = fingerprintSvg();
+  document.body.prepend(div);
+}
+
+/* Easter egg: type "lumos" anywhere (not in a text box, not on the breadboard where letters add parts)
+   and a soft wand light follows the pointer. "nox" puts it out. Nothing is saved. */
+function initLumos() {
+  let typed = "";
+  const light = document.createElement("div");
+  light.className = "lumos-light";
+  light.setAttribute("aria-hidden", "true");
+  document.body.appendChild(light);
+  const move = e => { light.style.setProperty("--mx", e.clientX + "px"); light.style.setProperty("--my", e.clientY + "px"); };
+  document.addEventListener("keydown", e => {
+    const tag = (e.target.tagName || "").toUpperCase();
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (state.mode === "lab" && state.subtab === "builder" && state.labView === "board") return;
+    if (!/^[a-z]$/i.test(e.key)) return;
+    typed = (typed + e.key.toLowerCase()).slice(-5);
+    const html = document.documentElement;
+    if (typed.endsWith("lumos") && !html.classList.contains("lumos")) {
+      html.classList.add("lumos");
+      window.addEventListener("pointermove", move);
+      showToast(currentTheme() === "light" ? "Lumos! (It was already quite bright in here.) Type nox to put it out." : "Lumos! Type nox to put it out.");
+    } else if (typed.endsWith("nox") && html.classList.contains("lumos")) {
+      html.classList.remove("lumos");
+      window.removeEventListener("pointermove", move);
+      showToast("Nox.");
+    }
+  });
+}
+
 function toggleTheme() { applyTheme(currentTheme() === "light" ? "dark" : "light"); }
 function initTheme() { applyTheme(currentTheme()); $("settingsBtn").innerHTML = ICON.gear; }
 function setThemeIcon(theme) {
@@ -1174,6 +1249,7 @@ function bindEvents() {
 async function init() {
   initTheme();
   initSettings();
+  initLumos();
   bindEvents();
   setupGlobalShortcuts();
   try {

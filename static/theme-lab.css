@@ -279,11 +279,12 @@ html.ultra {
   --line: color-mix(in srgb, var(--neon-c) 32%, #161616);
   --glow: 0 0 0 1px color-mix(in srgb, var(--neon-c) 18%, transparent), 0 0 16px -4px color-mix(in srgb, var(--neon-c) 55%, transparent);
 }
-html.ultra body {
-  background-color: #000;
-  background-image: radial-gradient(rgba(255,255,255,.10) .7px, transparent 1px);
-  background-size: 14px 14px; background-attachment: fixed;
-}
+html.ultra body { background: #000; }
+/* fingerprint texture (drawn by fingerprintSvg in app.js): fixed behind the page, grey gradient ridges */
+.fp-bg { display: none; position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+.fp-bg svg { width: 100%; height: 100%; display: block; }
+html.ultra .fp-bg { display: block; }
+html.ultra .shell { position: relative; z-index: 1; }
 html.ultra .sidebar, html.ultra .panel, html.ultra .canvas-wrap, html.ultra .box, html.ultra .chat-dock,
 html.ultra .modal-card, html.ultra .lp-hero, html.ultra .lp-scope, html.ultra .chat-fab, html.ultra .toast {
   background: #000 !important;
@@ -291,7 +292,7 @@ html.ultra .modal-card, html.ultra .lp-hero, html.ultra .lp-scope, html.ultra .c
   box-shadow: var(--glow) !important;
 }
 html.ultra header.lab-nav { background: #000; border-bottom-color: color-mix(in srgb, var(--neon-c) 45%, transparent); box-shadow: 0 6px 18px -12px var(--neon-c); }
-html.ultra .lp-hero-bg { background-image: radial-gradient(#222 .8px, transparent 1.1px); background-size: 14px 14px; }
+html.ultra .lp-hero-bg { background-image: none; }
 html.ultra .btn.primary { box-shadow: 0 0 14px -3px var(--neon-c) !important; }
 html.ultra .lp-tool:hover, html.ultra .lp-track li button:hover { background: #050505; }
 html.ultra .chat-head { background: #000; }
@@ -364,3 +365,12 @@ html.ultra .msg.bot, html.ultra .msg.ai, html.ultra .chip, html.ultra .btn:not(.
   .rc-roles { grid-template-columns: repeat(2, 1fr); }
   .rc-value { font-size: 26px; }
 }
+
+/* easter egg: "lumos" wand light that follows the pointer */
+.lumos-light { position: fixed; inset: 0; z-index: 90; pointer-events: none; opacity: 0; transition: opacity .6s;
+  --mx: 50vw; --my: 40vh;
+  background: radial-gradient(circle 200px at var(--mx) var(--my), rgba(255,248,225,.38), rgba(255,236,190,.14) 35%, rgba(255,230,170,.04) 60%, transparent 75%); }
+html.lumos .lumos-light { opacity: 1; }
+html[data-theme="light"] .lumos-light { background: radial-gradient(circle 190px at var(--mx) var(--my), rgba(255,214,120,.22), transparent 72%); mix-blend-mode: multiply; }
+html.lumos.ultra .fp-bg svg g { opacity: .8; transition: opacity .6s; }
+@media (prefers-reduced-motion: reduce) { .lumos-light { transition: none; } }

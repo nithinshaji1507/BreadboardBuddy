@@ -635,7 +635,7 @@ function renderHome() {
     <section class="home">
       <div class="hero">
         <div class="hero-text">
-          <span class="eyebrow">Interactive electronics lab · made for first-year engineers</span>
+          <span class="eyebrow">Interactive electronics lab · By engineers, for engineers</span>
           <h1>Learn electronics by <span class="grad-text">watching it work</span>.</h1>
           <p>Each topic starts with a plain-language idea, then lets you build the circuit, flip switches, and watch the waveform change. A short quiz at the end tells you what stuck. No experience needed.</p>
           <div class="hero-cta">

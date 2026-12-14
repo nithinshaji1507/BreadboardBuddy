@@ -406,8 +406,8 @@ html[data-theme="light"] .secret-ink span { text-shadow: none; }
    lights the pattern up. Plain CSS backgrounds, no blur filter and no script, so scrolling stays smooth.
    The fingerprint images come from paintFingerprint in app.js (--fp-grey, --fp-accent). */
 html.ultra.bg-dots {
-  --pat-page: radial-gradient(rgba(255,255,255,.17) .8px, transparent 1.1px) 0 0 / 14px 14px fixed;
-  --pat-glass: radial-gradient(color-mix(in srgb, var(--neon-c) 62%, transparent) .9px, transparent 1.3px) 0 0 / 14px 14px fixed;
+  --pat-page: radial-gradient(rgba(255,255,255,.09) .7px, transparent 1px) 0 0 / 14px 14px fixed;
+  --pat-glass: radial-gradient(color-mix(in srgb, var(--neon-c) 32%, transparent) .8px, transparent 1.15px) 0 0 / 14px 14px fixed;
 }
 html.ultra.bg-print {
   --pat-page: var(--fp-grey, none) center / cover no-repeat fixed;

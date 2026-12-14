@@ -1,4 +1,4 @@
-/* CircuitCraft app controller: state, navigation, editing, quizzes, tutor chat, startup. */
+/* BreadboardBuddy app controller: state, navigation, editing, quizzes, tutor chat, startup. */
  
 const $ = id => document.getElementById(id);
  

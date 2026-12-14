@@ -24,7 +24,10 @@ header {
   box-shadow: 0 1px 0 rgba(255,255,255,0.04) inset, var(--shadow);
 }
 .brand { font-family: var(--font-ui); font-weight: 750; letter-spacing: -0.02em; }
-.logo { border-radius: 10px; }
+.logo { width: 36px; height: 36px; padding: 0; background: none; box-shadow: none; border-radius: 11px;
+        filter: drop-shadow(0 4px 12px rgba(99, 102, 241, 0.45)); transition: transform .25s var(--ease); }
+.brand:hover .logo { transform: rotate(-6deg) scale(1.05); }
+.wordmark { font-weight: 800; letter-spacing: -0.03em; }
  
 /* buttons: consistent press feedback and focus rings */
 .pill-btn, .btn, .track-btn, .subtab, .chip, .comp-btn, .topic-item, .quiz-opt {

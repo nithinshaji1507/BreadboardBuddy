@@ -1,4 +1,4 @@
-# CircuitCraft
+# BreadboardBuddy
 
 Interactive electronics teaching website for first-year engineering students
 (analog + digital). Flask backend, vanilla JS frontend, no build step.

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="BreadboardBuddy logo">
+  <defs>
+    <linearGradient id="bbTile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8b5cf6"/>
+      <stop offset=".55" stop-color="#6366f1"/>
+      <stop offset="1" stop-color="#06b6d4"/>
+    </linearGradient>
+    <linearGradient id="bbShine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity=".22"/>
+      <stop offset=".5" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <!-- tile -->
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#bbTile)"/>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#bbShine)"/>
+  <!-- breadboard: two rails of holes and the centre channel -->
+  <g fill="#fff" fill-opacity=".55">
+    <circle cx="17" cy="15" r="2.4"/><circle cx="25.7" cy="15" r="2.4"/><circle cx="34.3" cy="15" r="2.4"/><circle cx="43" cy="15" r="2.4"/>
+    <circle cx="17" cy="49" r="2.4"/><circle cx="25.7" cy="49" r="2.4"/><circle cx="34.3" cy="49" r="2.4"/><circle cx="43" cy="49" r="2.4"/>
+  </g>
+  <rect x="12" y="31" width="40" height="2" rx="1" fill="#fff" fill-opacity=".22"/>
+  <!-- signal: one cycle of a sine wave, ending on a probe dot -->
+  <path d="M11 32 C 16 17, 22 17, 26.5 32 S 37 47, 41.5 32 L 45 32" fill="none" stroke="#fff" stroke-width="4.2" stroke-linecap="round"/>
+  <circle cx="48.5" cy="32" r="4.6" fill="#fff"/>
+  <circle cx="48.5" cy="32" r="2" fill="#6366f1"/>
+</svg>

@@ -1,4 +1,4 @@
-"""CircuitCraft - Tinkercad/LTspice-style electronics lab with an AI tutor and quizzes."""
+"""BreadboardBuddy - Tinkercad/LTspice-style electronics lab with an AI tutor and quizzes."""
  
 import json
 import logging
@@ -36,7 +36,7 @@ load_env_file(os.path.join(BASE_DIR, ".env"))
  
 app = Flask(__name__, static_folder=os.path.join(BASE_DIR, "static"), static_url_path="/static")
 logging.basicConfig(level=logging.INFO)
-log = logging.getLogger("circuitcraft")
+log = logging.getLogger("breadboardbuddy")
  
 DB_PATH = os.environ.get("DB_PATH", os.path.join(BASE_DIR, "electronics_hub.db"))
 SID_RE = re.compile(r"^[A-Za-z0-9_\-]{1,40}$")
@@ -248,7 +248,7 @@ def describe_context(topic, ctx):
     return "\n".join(lines)
  
  
-SYSTEM_PROMPT = """You are the AI Lab Tutor inside CircuitCraft, an interactive electronics website for first-year \
+SYSTEM_PROMPT = """You are the AI Lab Tutor inside BreadboardBuddy, an interactive electronics website for first-year \
 engineering students in India (analog: Ohm's law, clippers, clampers, voltage multipliers, regulators, filters, \
 BJTs; digital: logic gates, Boolean algebra, K-maps, adders, subtractors, parity, 4-bit arithmetic, BCD).
  

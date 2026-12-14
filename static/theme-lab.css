@@ -450,3 +450,21 @@ html.bg-print .lp-sec > h2, html.bg-print .lp-sub { text-shadow: 0 1px 10px #000
 .signin-run.fled { position: absolute; margin: 0; z-index: 2; }
 .signin-taunt { min-height: 20px; margin: 10px 0 0; font: 13px var(--font-mono); color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .signin-run { transition: none; } }
+
+/* the button breaking: a crack and a shake, then two jagged halves, then shards (animated in app.js) */
+.signin-run.cracking { animation: signinShake .42s linear; }
+.signin-run.cracking::after { content: ""; position: absolute; inset: -1px 0; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 40' preserveAspectRatio='none'%3E%3Cpath d='M52 0 L46 12 L55 22 L47 31 L53 40' fill='none' stroke='%23fff' stroke-width='2.2' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+@keyframes signinShake { 0%,100% { transform: translateX(0); } 20% { transform: translateX(-3px) rotate(-1deg); } 40% { transform: translateX(3px) rotate(1deg); } 60% { transform: translateX(-2px); } 80% { transform: translateX(2px); } }
+.signin-half.left { clip-path: polygon(0 0, 52% 0, 46% 30%, 55% 55%, 47% 78%, 53% 100%, 0 100%); }
+.signin-half.right { clip-path: polygon(52% 0, 100% 0, 100% 100%, 53% 100%, 47% 78%, 55% 55%, 46% 30%); }
+.shard { position: absolute; pointer-events: none; z-index: 3; }
+/* "Okay fine" calls you over with a slow pulsing light (on a pseudo-element: buttons force box-shadow off) */
+#signinNo { position: relative; z-index: 1; }
+#signinNo.beckon::before { content: ""; position: absolute; inset: -3px; border-radius: inherit; pointer-events: none; z-index: -1;
+  animation: signinBeckon 2.2s ease-in-out infinite; }
+@keyframes signinBeckon {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent), 0 0 12px 0 color-mix(in srgb, var(--accent) 35%, transparent); }
+  50% { box-shadow: 0 0 0 12px color-mix(in srgb, var(--accent) 0%, transparent), 0 0 38px 10px color-mix(in srgb, var(--accent) 50%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) { #signinNo.beckon::before { animation: none; box-shadow: 0 0 0 3px var(--accent); } }

@@ -331,18 +331,23 @@ function toggleSettings(open) {
 /* "Sign in" is a friendly joke: the site has no accounts. The "I WANT TO SIGN IN" button runs away from
    the pointer (or a tapping finger) and hands focus to "Okay fine", which sends you off to learn. */
 const SIGNIN_TAUNTS = ["Nope.", "Nice try :)", "Not happening!", "Too slow!", "It's too much work, remember?", "Okay fine is right there →", "Persistent, aren't you?"];
-const signin = { dodges: 0 };
+const signin = { dodges: 0, broken: false };
+const SIGNIN_TRIES = 4;     // on this attempt the button gives up and shatters
 function toggleSignin(open) {
   $("signinModal").classList.toggle("open", open);
   if (open) {
-    signin.dodges = 0;
+    signin.dodges = 0; signin.broken = false;
     const run = $("signinRun");
-    run.classList.remove("fled"); run.style.left = run.style.top = "";
+    run.classList.remove("fled", "cracking"); run.hidden = false; run.style.left = run.style.top = "";
+    $("signinNo").classList.remove("beckon");
+    $("signinPlay").querySelectorAll(".shard, .signin-half").forEach(n => n.remove());
     $("signinTaunt").textContent = "";
     setTimeout(() => $("signinNo").focus(), 0);
   } else $("signInBtn").focus();
 }
 function dodgeSignin(px, py) {
+  if (signin.broken) return;
+  if (signin.dodges >= SIGNIN_TRIES - 1) { shatterSignin(); return; }
   const card = $("signinPlay"), run = $("signinRun"), stay = $("signinNo");   // the button only runs around inside this area
   const b = run.getBoundingClientRect();
   if (px === undefined) { px = b.left + b.width / 2; py = b.top + b.height / 2; }
@@ -369,6 +374,57 @@ function dodgeSignin(px, py) {
   $("signinTaunt").textContent = SIGNIN_TAUNTS[signin.dodges++ % SIGNIN_TAUNTS.length];
   stay.focus();
 }
+/* After too many tries the button cracks, splits in two, then breaks into falling shards,
+   and "Okay fine" starts to glow slowly so you know where to go. */
+function shatterSignin() {
+  signin.broken = true;
+  const run = $("signinRun"), play = $("signinPlay"), stay = $("signinNo");
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const p = play.getBoundingClientRect(), b = run.getBoundingClientRect();
+  const x = b.left - p.left, y = b.top - p.top, w = b.width, h = b.height;
+  $("signinTaunt").textContent = "…it broke. Guess that settles it.";
+  const done = () => { stay.classList.add("beckon"); stay.focus(); };
+  if (still) { run.hidden = true; done(); return; }
+
+  run.classList.add("cracking");                              // 1. crack and shake
+  setTimeout(() => {
+    run.hidden = true;                                         // 2. split along the crack
+    const halves = ["left", "right"].map(side => {
+      const half = run.cloneNode(true);
+      half.removeAttribute("id"); half.hidden = false;
+      half.className = "btn outline signin-run fled signin-half " + side;
+      half.style.left = x + "px"; half.style.top = y + "px"; half.style.width = w + "px";
+      half.setAttribute("aria-hidden", "true"); half.tabIndex = -1;
+      play.appendChild(half);
+      half.animate([{ transform: "translate(0,0) rotate(0)" },
+        { transform: `translate(${side === "left" ? -7 : 7}px, 2px) rotate(${side === "left" ? -6 : 6}deg)` }],
+        { duration: 260, easing: "ease-out", fill: "forwards" });
+      return half;
+    });
+    setTimeout(() => {                                         // 3. burst into shards that fall
+      halves.forEach(hh => hh.remove());
+      const col = getComputedStyle(document.documentElement).getPropertyValue("--fg").trim() || "#E8EAED";
+      for (let i = 0; i < 16; i++) {
+        const sh = document.createElement("span");
+        sh.className = "shard";
+        const sx = x + Math.random() * w, sy = y + Math.random() * h, size = 5 + Math.random() * 7;
+        sh.style.cssText = `left:${sx}px;top:${sy}px;width:${size}px;height:${size}px;background:${i % 3 ? col : "var(--mut)"}`;
+        sh.style.clipPath = `polygon(${Math.random() * 40}% 0, 100% ${Math.random() * 50}%, ${50 + Math.random() * 50}% 100%, 0 ${40 + Math.random() * 60}%)`;
+        play.appendChild(sh);
+        const dx = (sx - (x + w / 2)) * (1.4 + Math.random()) + (Math.random() - .5) * 40;
+        const up = -(20 + Math.random() * 40), fall = 110 + Math.random() * 90, spin = (Math.random() - .5) * 720;
+        sh.animate([
+          { transform: "translate(0,0) rotate(0)", opacity: 1 },
+          { transform: `translate(${dx * .5}px, ${up}px) rotate(${spin * .4}deg)`, opacity: 1, offset: .3 },
+          { transform: `translate(${dx}px, ${fall}px) rotate(${spin}deg)`, opacity: 0 },
+        ], { duration: 900 + Math.random() * 500, easing: "cubic-bezier(.2,.6,.4,1)", fill: "forwards" })
+          .onfinish = () => sh.remove();
+      }
+      setTimeout(done, 450);                                   // 4. the light points to "Okay fine"
+    }, 300);
+  }, 420);
+}
+
 function initSignin() {
   const run = $("signinRun"), card = document.querySelector(".signin-card");   // chase it anywhere on the card
   $("signInBtn").onclick = () => toggleSignin(true);

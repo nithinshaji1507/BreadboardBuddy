@@ -58,7 +58,7 @@ function initTheme() {
 /* ================= AI TUTOR CHAT =================
    A real conversation: every message goes to the server with the earlier messages and the live
    page state; the reply streams in piece by piece and is shown as formatted Markdown. */
-const CHAT_GREETING = "Hi! I'm your lab tutor. Ask me anything: how a circuit works, why your waveform looks the way it does, a derivation, or a viva question. I can see the circuit you're working on.";
+const CHAT_GREETING = "Hi! I'm your lab tutor. Ask me any study question: how a circuit works, why your waveform looks the way it does, a derivation, or a viva question. I can see the circuit you're working on. I only answer educational questions.";
 const chat = { history: [], busy: false, abort: null, status: null };
  
 function toggleChat() {

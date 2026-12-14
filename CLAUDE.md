@@ -42,3 +42,6 @@ Interactive electronics teaching website for first-year engineering students
   no saved quiz scores, no database. Quizzes are instant self-checks that live only in the open page.
   The only thing kept in the browser is the light/dark theme choice (localStorage "cc_theme").
   The AI tutor and quiz generator send the question and page context to the AI provider but store nothing.
+- The AI tutor answers educational questions only (electronics first, any academic subject allowed).
+  Off-topic, creative/role-play and "ignore your rules" requests get a short refusal that points back to
+  studying. The rules live in SYSTEM_PROMPT in app.py; retest with real off-topic prompts after editing it.

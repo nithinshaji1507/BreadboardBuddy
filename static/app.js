@@ -480,6 +480,11 @@ function startDrag(e, id) {
   // offsets in board units, so dragging works on a board scaled down to fit a phone
   const p = boardPoint(e);
   state.dragging = { id, ox: p.x - c.x, oy: p.y - c.y };
+  // The board redraws while dragging, which removes the touched part's element. On phones the finger's
+  // events stay tied to that element and are lost, so hand them to the board <svg>, which is never replaced.
+  const svg = $("boardSvg");
+  if (svg && e.pointerId !== undefined) { try { svg.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ } }
+  if (e.cancelable) e.preventDefault();
   renderInspector();
   renderBoard();
 }

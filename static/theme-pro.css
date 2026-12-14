@@ -573,3 +573,6 @@ html[data-theme="dark"] .tr-v.hi { color: #4ade80; }
   .chat-fab { bottom: 12px; right: 12px; padding: 10px 14px; }
   .msg { max-width: 94%; font-size: 13.5px; }
 }
+
+/* parts on the board: a finger drag moves the part instead of scrolling the page */
+#boardSvg g[style*="cursor:move"] { touch-action: none; }

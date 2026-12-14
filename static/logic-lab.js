@@ -33,6 +33,7 @@
     XNOR:  { name: "XNOR definition", rule: "(X ⊕ Y)' = X'Y' + XY" },
     CONST: { name: "Complement of a constant", rule: "0' = 1,  1' = 0" },
     KMAP:  { name: "K-map simplification", rule: "group adjacent 1s (SOP) or 0s (POS)" },
+    CHESS: { name: "K-map checkerboard", rule: "no two 1s are adjacent, so nothing groups", hint: "A checkerboard K-map is the fingerprint of XOR / XNOR: the expression cannot be shortened by grouping, so it is built from XOR gates instead." },
     GATES: { name: "Read the gates", rule: "each (…)' of a product is a NAND, of a sum is a NOR" },
   };
 
@@ -334,13 +335,74 @@
       ics: "7486 (XOR) + one full adder; for 4 bits, four XORs + a 7483",
     },
 
-    /* parity */
+    /* parity: 3-bit message, as in the video */
+    pg3_even: {
+      group: "Parity", name: "Even Parity Generator (3-bit)", inputs: ["A", "B", "C"],
+      gates: [["x1", "xor", ["A", "B"]], ["x2", "xor", ["x1", "C"]]],
+      outputs: [["P", "x2"]],
+      exprs: { P: "P = A ⊕ B ⊕ C" },
+      about: "The sender adds P so the 4-bit word A B C P always has an even number of 1s. P = 1 whenever the 3-bit message has an odd number of 1s.",
+      derive: [{ lhs: "P", e: "A'B'C + A'BC' + AB'C' + ABC", law: "SOP", note: "P is 1 on rows 1, 2, 4 and 7 (an odd number of 1s in ABC)" },
+               { e: "no grouping possible", law: "CHESS", note: "the 1s sit on a checkerboard in the K-map" },
+               { e: "A'(B'C + BC') + A(B'C' + BC)", law: "DIST", note: "factor out A' from the first two terms and A from the last two" },
+               { e: "A'(B ⊕ C) + A(B ⊕ C)'", law: "XOR", note: "B'C + BC' = B ⊕ C, and B'C' + BC is its complement (XNOR)" },
+               { e: "A'X + AX'   with X = B ⊕ C", law: "GIVEN", note: "call the bracket X" },
+               { e: "A ⊕ X = A ⊕ B ⊕ C", law: "XOR", note: "two XOR gates" }],
+      ics: "One 7486 (2 of its 4 XOR gates)",
+    },
+    pg3_odd: {
+      group: "Parity", name: "Odd Parity Generator (3-bit)", inputs: ["A", "B", "C"],
+      gates: [["x1", "xor", ["A", "B"]], ["x2", "xor", ["x1", "C"]], ["n1", "not", ["x2"]]],
+      outputs: [["P", "n1"]],
+      exprs: { P: "P = (A ⊕ B ⊕ C)'" },
+      about: "Makes the 4-bit word A B C P always have an odd number of 1s. P = 1 whenever the message has an even number of 1s (including none).",
+      derive: [{ lhs: "P", e: "A'B'C' + A'BC + AB'C + ABC'", law: "SOP", note: "P is 1 on rows 0, 3, 5 and 6 (an even number of 1s in ABC)" },
+               { e: "no grouping possible", law: "CHESS" },
+               { e: "A'(B'C' + BC) + A(B'C + BC')", law: "DIST", note: "factor out A' and A" },
+               { e: "A'(B ⊕ C)' + A(B ⊕ C)", law: "XNOR", note: "B'C' + BC = (B ⊕ C)'" },
+               { e: "A'X' + AX   with X = B ⊕ C", law: "GIVEN" },
+               { e: "(A ⊕ X)' = (A ⊕ B ⊕ C)'", law: "XNOR", note: "the even-parity XOR chain followed by a NOT gate" }],
+      ics: "7486 (2 XOR) + 7404 (1 NOT)",
+    },
+    pc4_even: {
+      group: "Parity", name: "Even Parity Checker (3 bits + P)", inputs: ["A", "B", "C", "P"],
+      gates: [["x1", "xor", ["A", "B"]], ["x2", "xor", ["C", "P"]], ["x3", "xor", ["x1", "x2"]]],
+      outputs: [["PC", "x3"]],
+      exprs: { PC: "PC = A ⊕ B ⊕ C ⊕ P" },
+      about: "The receiver checks the 4 bits that arrived (message + P sent with even parity). PC = 0: the count of 1s is even, no error. PC = 1: an odd count arrived, so a bit was flipped.",
+      derive: [{ lhs: "PC", e: "Σm(1, 2, 4, 7, 8, 11, 13, 14)", law: "SOP", note: "PC is 1 on every row with an odd number of 1s in ABCP" },
+               { e: "no grouping possible", law: "CHESS" },
+               { e: "A'B'(C'P + CP') + A'B(C'P' + CP) + AB(C'P + CP') + AB'(C'P' + CP)", law: "DIST", note: "one K-map row at a time" },
+               { e: "(A'B' + AB)(C ⊕ P) + (A'B + AB')(C ⊕ P)'", law: "DIST", note: "C'P + CP' = C ⊕ P; collect the matching rows" },
+               { e: "(A ⊕ B)'(C ⊕ P) + (A ⊕ B)(C ⊕ P)'", law: "XOR", note: "A'B + AB' = A ⊕ B, A'B' + AB = (A ⊕ B)'" },
+               { e: "(A ⊕ B) ⊕ (C ⊕ P)", law: "XOR", note: "X'Y + XY' with X = A ⊕ B, Y = C ⊕ P: three XOR gates" }],
+      ics: "One 7486 (3 of its 4 XOR gates)",
+    },
+    pc4_odd: {
+      group: "Parity", name: "Odd Parity Checker (3 bits + P)", inputs: ["A", "B", "C", "P"],
+      gates: [["x1", "xor", ["A", "B"]], ["x2", "xor", ["C", "P"]], ["x3", "xor", ["x1", "x2"]], ["n1", "not", ["x3"]]],
+      outputs: [["PC", "n1"]],
+      exprs: { PC: "PC = (A ⊕ B ⊕ C ⊕ P)'" },
+      about: "Checks a word sent with odd parity. PC = 1 means an error: an even number of 1s arrived.",
+      derive: [{ lhs: "PC", e: "Σm(0, 3, 5, 6, 9, 10, 12, 15)", law: "SOP", note: "PC is 1 on every row with an even number of 1s" },
+               { e: "no grouping possible", law: "CHESS" },
+               { e: "(A'B' + AB)(C ⊕ P)' + (A'B + AB')(C ⊕ P)", law: "DIST", note: "same grouping as the even checker" },
+               { e: "(A ⊕ B)'(C ⊕ P)' + (A ⊕ B)(C ⊕ P)", law: "XNOR" },
+               { e: "((A ⊕ B) ⊕ (C ⊕ P))'", law: "XNOR", note: "the even checker's three XORs followed by a NOT gate" }],
+      ics: "7486 (3 XOR) + 7404 (1 NOT)",
+    },
+
+    /* parity: 4-bit message */
     pg_even: {
       group: "Parity", name: "Even Parity Generator (4-bit)", inputs: ["A", "B", "C", "D"],
       gates: [["x1", "xor", ["A", "B"]], ["x2", "xor", ["C", "D"]], ["x3", "xor", ["x1", "x2"]]],
       outputs: [["P", "x3"]],
       exprs: { P: "P = A ⊕ B ⊕ C ⊕ D" },
       about: "Adds a parity bit P so the 5-bit word (message + P) always has an even number of 1s. P is 1 when the message has an odd number of 1s.",
+      derive: [{ lhs: "P", e: "Σm(1, 2, 4, 7, 8, 11, 13, 14)", law: "SOP", note: "an odd number of 1s in ABCD" },
+               { e: "no grouping possible", law: "CHESS" },
+               { e: "(A ⊕ B)'(C ⊕ D) + (A ⊕ B)(C ⊕ D)'", law: "XOR", note: "same steps as the 3-bit + P checker" },
+               { e: "(A ⊕ B) ⊕ (C ⊕ D)", law: "XOR", note: "three XOR gates in a tree" }],
       ics: "One 7486 (3 of its 4 XOR gates)",
     },
     pg_odd: {
@@ -349,6 +411,9 @@
       outputs: [["P", "x3"]],
       exprs: { P: "P = (A ⊕ B ⊕ C ⊕ D)'" },
       about: "Makes the 5-bit word always have an odd number of 1s: the even-parity result, complemented.",
+      derive: [{ lhs: "P", e: "Σm(0, 3, 5, 6, 9, 10, 12, 15)", law: "SOP", note: "an even number of 1s in ABCD" },
+               { e: "(A ⊕ B)'(C ⊕ D)' + (A ⊕ B)(C ⊕ D)", law: "XNOR" },
+               { e: "((A ⊕ B) ⊕ (C ⊕ D))'", law: "XNOR", note: "last stage is an XNOR" }],
       ics: "7486 (XOR) with the last stage inverted (7404), or an XNOR gate",
     },
     pc_even: {
@@ -415,7 +480,7 @@
   };
 
   const OUT_LABEL = {
-    S: "Sum", C: "Carry", Cout: "Carry out", D: "Difference", Bo: "Borrow", Bout: "Borrow out", P: "Parity bit", CP: "Error",
+    S: "Sum", C: "Carry", Cout: "Carry out", D: "Difference", Bo: "Borrow", Bout: "Borrow out", P: "Parity bit", CP: "Error", PC: "Parity check (error)",
     Y: "Output", L: "Left side", R: "Right side", S0: "Sum bit 0", S1: "Sum bit 1", C2: "Carry out",
     GT: "A > B", EQ: "A = B", LT: "A < B", P0: "Product bit 0", P1: "Product bit 1", P2: "Product bit 2", P3: "Product bit 3",
     K: "Add 0110?", F: "Output",

@@ -1,19 +1,19 @@
 /* Circuit board: component artwork, wiring, inspector, oscilloscope and board interactions. */
-
+ 
 const BOARD_W = 680;
 const BOARD_H = 465;
-
+ 
 function isDarkTheme() {
   return document.documentElement.getAttribute("data-theme") === "dark";
 }
-
+ 
 /* ---------- live circuit analysis (runs on every edit) ---------- */
 function runCircuitSolver() {
   const { comps, wires } = activeBoard();
   const nl = buildNetlist(comps, wires);
   const faults = [];
   const warnings = [];
-
+ 
   if (!comps.some(c => c.type === "gnd")) {
     faults.push("Missing Ground (GND): Press [G] to add a Ground reference.");
   }
@@ -24,15 +24,15 @@ function runCircuitSolver() {
       }
     }
   });
-
+ 
   const ac = comps.find(c => c.type === "ac_v");
   const vp = ac ? (Number(ac.props.vp) || 5) : 0;
   const freq = ac ? (Number(ac.props.freq) || 50) : 50;
-
+ 
   // DC operating point: used for LED current and IC supply checks.
   const V = solveDC(nl, vp);
   const vAt = i => (i >= 0 ? V[i] : 0);
-
+ 
   const ledStatuses = {};
   nl.elements.forEach(el => {
     if (el.type === "led") {
@@ -50,15 +50,15 @@ function runCircuitSolver() {
       else if (vcc < 4.2) warnings.push(`Unpowered IC (${part}): Connect Pin 14 (VCC) to +5 V and Pin 7 (GND) to 0 V.`);
     }
   });
-
+ 
   // Settled time-domain waveform for AC circuits, computed once per edit.
   const wave = ac && faults.length === 0 ? simulateSteady(nl, freq, vp) : null;
-
+ 
   state.simResult = { nl, V, faults, warnings, ledStatuses, wave, vp, freq };
   renderBoard();
   renderScope();
 }
-
+ 
 /* ---------- component artwork ---------- */
 function getResistorBands(ohms) {
   const colors = ["#1e293b","#78350f","#dc2626","#ea580c","#eab308","#16a34a","#2563eb","#7c3aed","#64748b","#f8fafc"];
@@ -69,11 +69,11 @@ function getResistorBands(ohms) {
   const d2 = r % 10;
   return [colors[d1] || colors[1], colors[d2] || colors[0], colors[Math.min(9, exp)] || colors[2]];
 }
-
+ 
 function formatOhms(r) {
   return r >= 1000 ? (r / 1000).toFixed(r % 1000 === 0 ? 0 : 1) + " kΩ" : r + " Ω";
 }
-
+ 
 function renderComponentArt(c, def, sim, stroke, sw, isDark) {
   const labelFill = isDark ? "#ddd6fe" : "#334155";
   let g = "";
@@ -151,9 +151,12 @@ function renderComponentArt(c, def, sim, stroke, sw, isDark) {
   }
   return g;
 }
-
+ 
 /* ---------- workbench layout ---------- */
 // parts shown before searching; everything else (ICs, transistor, zener, regulator) is found by search
+// parts whose direction matters: "Reverse polarity" turns them end for end
+const POLARIZED = ["diode", "zener", "led", "cap", "dc_v"];
+ 
 const PALETTE_CORE = ["dc_v", "ac_v", "gnd", "res", "cap", "diode", "led", "sw", "probe"];
 const PALETTE_WORDS = {
   dc_v: "battery supply dc voltage source", ac_v: "ac signal sine input source generator",
@@ -163,11 +166,11 @@ const PALETTE_WORDS = {
   ic7400: "nand ic 74 chip", ic7402: "nor ic 74 chip", ic7404: "not inverter ic 74 chip",
   ic7408: "and ic 74 chip", ic7432: "or ic 74 chip", ic7486: "xor ic 74 chip", ic7483: "adder 4-bit ic 74 chip",
 };
-
+ 
 function paletteButton(type, d) {
   return `<button class="comp-btn" onclick="addComponent('${type}')" title="Shortcut: [${d.key}]">${d.name}<small>+ Add</small><kbd>${d.key}</kbd></button>`;
 }
-
+ 
 function paletteHtml(query) {
   const q = (query || "").trim().toLowerCase();
   if (!q) {
@@ -185,29 +188,29 @@ function paletteHtml(query) {
     ? `<div class="pal-group">Results</div><div class="pal-grid">${hits.map(([t, d]) => paletteButton(t, d)).join("")}</div>`
     : `<p class="pal-hint">No parts match "${escapeHtml(query)}".</p>`;
 }
-
+ 
 function filterPalette(query) {
   state.palQuery = query;
   const list = $("palList");
   if (list) list.innerHTML = paletteHtml(query);
 }
-
+ 
 function renderWorkbenchHtml(topic) {
   const palHtml = `<input id="palSearch" class="pal-search" type="search" placeholder="🔍 Search parts: IC, transistor, 7805…"
       value="${escapeHtml(state.palQuery || "")}" oninput="filterPalette(this.value)" aria-label="Search components">
     <div id="palList">${paletteHtml(state.palQuery)}</div>`;
-
+ 
   const variantDropdown = topic.variants.length > 1
     ? `<select class="variant-sel" onchange="selectVariant(this.value)">
         ${topic.variants.map(v => `<option value="${v.id}" ${v.id === state.variantId ? "selected" : ""}>${v.label}</option>`).join("")}
        </select>`
     : `<span style="font-weight:700;font-size:12.5px;color:var(--accent)">${topic.variants[0].label}</span>`;
-
+ 
   return `
     <div id="faultArea"></div>
     <div class="wb-layout">
       <div class="palette">${palHtml}</div>
-
+ 
       <div>
         <div class="canvas-wrap">
           <div class="toolbar">
@@ -232,14 +235,21 @@ function renderWorkbenchHtml(topic) {
             <span><kbd>G</kbd> GND</span>
             <span><kbd>P</kbd> Probe</span>
             <span><kbd>1</kbd>–<kbd>7</kbd> 74xx ICs</span>
-            <span><kbd>F</kbd> Flip Diode</span>
+            <span><kbd>Ctrl</kbd>+<kbd>R</kbd> Rotate</span>
+            <span><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>R</kbd> Reverse polarity</span>
             <span><kbd>Space</kbd> Toggle Switch</span>
           </div>
           </details>
           <svg id="boardSvg" viewBox="0 0 ${BOARD_W} ${BOARD_H}"${showDiagram() ? ' style="display:none"' : ""}></svg>
           <div id="schematicView" class="schematic-view"${showDiagram() ? "" : " hidden"}></div>
         </div>
-
+ 
+        ${state.boardMode === "sandbox" ? `
+        <details class="live-sc" ${state.liveDiagramClosed ? "" : "open"} ontoggle="state.liveDiagramClosed=!this.open;if(this.open)Schematic.refresh()">
+          <summary>📐 Circuit diagram of your board <small>(redraws as you add parts and wires)</small></summary>
+          <div id="liveSchematic" class="schematic-view"></div>
+        </details>` : ""}
+ 
         <div class="scope-box">
           <div class="scope-head">
             <span>📈 Oscilloscope <small style="opacity:.7;font-weight:500">(computed live from the circuit)</small></span>
@@ -248,60 +258,92 @@ function renderWorkbenchHtml(topic) {
           <canvas id="scopeCanvas" width="640" height="200"></canvas>
         </div>
       </div>
-
+ 
       <div class="inspector" id="inspectorPanel"></div>
     </div>
   `;
 }
-
+ 
 function copyRefToSandbox() {
   loadPresetInto("sandbox", state.variantId);
   renderWorkspace();
 }
-
+ 
+/* ---------- rotation ----------
+   A part keeps its unrotated box at (x, y, w, h) and turns about the centre of that box
+   by c.rot = 0, 90, 180 or 270 degrees (clockwise on screen). */
+function compRot(c) { return (((c.rot || 0) % 360) + 360) % 360; }
+ 
+// a point in the part's own (unrotated) coordinates -> offset from (c.x, c.y) after rotation
+function rotLocal(def, rot, x, y) {
+  const cx = def.w / 2, cy = def.h / 2, dx = x - cx, dy = y - cy;
+  if (rot === 90) return [cx - dy, cy + dx];
+  if (rot === 180) return [cx - dx, cy - dy];
+  if (rot === 270) return [cx + dy, cy - dx];
+  return [x, y];
+}
+ 
+// the part's box on the board after rotation
+function compBox(c) {
+  const def = COMP_DEFS[c.type];
+  const side = compRot(c) % 180 !== 0;
+  const w = side ? def.h : def.w, h = side ? def.w : def.h;
+  const x0 = c.x + def.w / 2 - w / 2, y0 = c.y + def.h / 2 - h / 2;
+  return { x0, y0, x1: x0 + w, y1: y0 + h, w, h };
+}
+ 
+// keep text readable: turn every <text x y> back by the part's rotation
+function uprightText(svg, rot) {
+  if (!rot) return svg;
+  return svg.replace(/<text x="([-\d.]+)" y="([-\d.]+)"/g,
+    (m, x, y) => `${m} transform="rotate(${-rot} ${x} ${y})"`);
+}
+ 
 /* ---------- wiring & board drawing ---------- */
 function getPinPos(comp, pinId) {
   const def = COMP_DEFS[comp.type];
   const pin = def.pins.find(p => p.id === pinId);
-  return pin ? { x: comp.x + pin.dx, y: comp.y + pin.dy } : { x: comp.x, y: comp.y };
+  if (!pin) return { x: comp.x, y: comp.y };
+  const [x, y] = rotLocal(def, compRot(comp), pin.dx, pin.dy);
+  return { x: comp.x + x, y: comp.y + y };
 }
-
+ 
 /* ---------- wire router ----------
    Each wire leaves its pin in the pin's natural direction (left, right, up or down),
    then the router tries many orthogonal paths between the two pin stubs and keeps the
    cheapest. Cost = length + bends, with heavy penalties for running under a component,
    for lying on top of another wire, and a smaller one for crossing a wire. */
 const ROUTE = { STUB: 14, GRID: 10, HIT_PART: 4000, OVERLAP: 6, OVERLAP_SAME: 0.6, CROSS: 30, BEND: 8 };
-
+ 
 function pinExit(c, pinId) {
   const def = COMP_DEFS[c.type];
-  const p = def.pins.find(x => x.id === pinId);
-  if (!p) return null;
-  const pos = [c.x + p.dx, c.y + p.dy];
-  const dl = p.dx, dr = def.w - p.dx, du = p.dy, dd = def.h - p.dy;
+  if (!def.pins.some(x => x.id === pinId)) return null;
+  const pp = getPinPos(c, pinId), b = compBox(c);
+  const pos = [pp.x, pp.y];
+  const dl = pos[0] - b.x0, dr = b.x1 - pos[0], du = pos[1] - b.y0, dd = b.y1 - pos[1];
   const m = Math.min(dl, dr, du, dd);
   let stub;
-  if (m === dl) stub = [c.x - ROUTE.STUB, pos[1]];
-  else if (m === dr) stub = [c.x + def.w + ROUTE.STUB, pos[1]];
-  else if (m === du) stub = [pos[0], c.y - ROUTE.STUB];
-  else stub = [pos[0], c.y + def.h + ROUTE.STUB];
+  if (m === dl) stub = [b.x0 - ROUTE.STUB, pos[1]];
+  else if (m === dr) stub = [b.x1 + ROUTE.STUB, pos[1]];
+  else if (m === du) stub = [pos[0], b.y0 - ROUTE.STUB];
+  else stub = [pos[0], b.y1 + ROUTE.STUB];
   return { pos, stub };
 }
-
+ 
 function routeWires(comps, wires) {
   const boxes = comps.map(c => {
-    const d = COMP_DEFS[c.type];
-    return { id: c.id, x0: c.x - 3, y0: c.y - 3, x1: c.x + d.w + 3, y1: c.y + d.h + 3 };
+    const b = compBox(c);
+    return { id: c.id, x0: b.x0 - 3, y0: b.y0 - 3, x1: b.x1 + 3, y1: b.y1 + 3 };
   });
   const placed = [];   // { a, b, ends } segments of wires already routed
   const result = [];
-
+ 
   const segHitsBox = (a, b, bx) => {
     const x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]);
     const y0 = Math.min(a[1], b[1]), y1 = Math.max(a[1], b[1]);
     return x1 > bx.x0 && x0 < bx.x1 && y1 > bx.y0 && y0 < bx.y1;
   };
-
+ 
   function cost(path, ends) {
     let c = 0;
     for (let i = 0; i < path.length - 1; i++) {
@@ -335,14 +377,14 @@ function routeWires(comps, wires) {
     }
     return c + (path.length - 2) * ROUTE.BEND;
   }
-
+ 
   const simplify = pts => pts.filter((p, i) => {
     if (i === 0 || i === pts.length - 1) return true;
     const a = pts[i - 1], b = pts[i + 1];
     if (p[0] === a[0] && p[1] === a[1]) return false;
     return !((a[0] === p[0] && p[0] === b[0]) || (a[1] === p[1] && p[1] === b[1]));
   });
-
+ 
   wires.forEach((w, idx) => {
     const [c1Id, p1Id] = w.from.split(".");
     const [c2Id, p2Id] = w.to.split(".");
@@ -362,7 +404,7 @@ function routeWires(comps, wires) {
     for (let y = lo(Math.min(s1[1], s2[1])) - 80; y <= Math.max(s1[1], s2[1]) + 80; y += G) ys.push(y);
     xs.forEach(x => cands.push([s1, [x, s1[1]], [x, s2[1]], s2]));
     ys.forEach(y => cands.push([s1, [s1[0], y], [s2[0], y], s2]));
-
+ 
     const ends = [w.from, w.to];
     let best = null, bestC = Infinity;
     cands.forEach(mid => {
@@ -375,12 +417,12 @@ function routeWires(comps, wires) {
   });
   return result;
 }
-
+ 
 // the reference board can show the textbook circuit diagram instead of the breadboard
 function showDiagram() {
   return state.boardMode === "reference" && state.refView === "diagram";
 }
-
+ 
 function renderBoard() {
   if (window.Schematic) Schematic.refresh();
   const svg = $("boardSvg");
@@ -393,16 +435,16 @@ function renderBoard() {
   const boardBg = css.getPropertyValue("--board").trim();
   const gridCol = css.getPropertyValue("--grid-line").trim();
   const dotCol = css.getPropertyValue("--grid-dot").trim();
-
+ 
   const fa = $("faultArea");
   if (fa) {
     if (sim.faults.length) fa.innerHTML = sim.faults.map(f => `<div class="fault-banner fault-bad">🚨 ${escapeHtml(f)}</div>`).join("");
     else if (sim.warnings.length) fa.innerHTML = sim.warnings.map(w => `<div class="fault-banner fault-warn">⚠️ ${escapeHtml(w)}</div>`).join("");
     else fa.innerHTML = state.boardMode === "reference"
       ? `<div class="fault-banner fault-ok">✅ <b>Circuit is working.</b> Click any part to change its value, flip a switch, or press <b>📐 Circuit diagram</b> to see the textbook drawing.</div>`
-      : `<div class="fault-banner fault-ok">✏️ <b>Your own board.</b> Add parts from the left, then click two pins to join them with a wire. Stuck? Ask the 🤖 AI Lab Tutor.</div>`;
+      : `<div class="fault-banner fault-ok">✏️ <b>Your own board.</b> Add parts from the left, click two pins to join them with a wire, and watch the circuit diagram below draw itself. <kbd>Ctrl</kbd>+<kbd>R</kbd> rotates the selected part. Stuck? Ask the 🤖 AI Lab Tutor.</div>`;
   }
-
+ 
   let out = `<defs>
     <pattern id="bgrid" width="20" height="20" patternUnits="userSpaceOnUse">
       <path d="M 20 0 L 0 0 0 20" fill="none" stroke="${gridCol}" stroke-width="1"/>
@@ -411,42 +453,44 @@ function renderBoard() {
   </defs>
   <rect width="${BOARD_W}" height="${BOARD_H}" fill="${boardBg}"/>
   <rect width="${BOARD_W}" height="${BOARD_H}" fill="url(#bgrid)"/>`;
-
+ 
   routeWires(comps, wires).forEach(({ pts, w, idx }) => {
     const d = "M " + pts.map(p => `${p[0]} ${p[1]}`).join(" L ");
     out += `<path class="wire-line" d="${d}" stroke="${w.color || "#38bdf8"}" stroke-linejoin="round" onclick="removeWire(${idx})" title="Click to delete wire"/>`;
   });
-
+ 
   comps.forEach(c => {
     const def = COMP_DEFS[c.type];
     const sel = c.id === state.selectedCompId;
     const stroke = sel ? "#fbbf24" : (isDark ? "#6d5fb3" : "#334155");
     const sw = sel ? 2.5 : 1.5;
-
-    out += `<g transform="translate(${c.x},${c.y})" onmousedown="startDrag(event,'${c.id}')" style="cursor:move">`;
+ 
+    const rot = compRot(c);
+    let part = "";
     if (sel) {
-      out += `<rect x="-4" y="-4" width="${def.w + 8}" height="${def.h + 8}" rx="10" fill="none" stroke="#fbbf24" stroke-width="1.8" stroke-dasharray="4 3"/>`;
+      part += `<rect x="-4" y="-4" width="${def.w + 8}" height="${def.h + 8}" rx="10" fill="none" stroke="#fbbf24" stroke-width="1.8" stroke-dasharray="4 3"/>`;
     }
-    out += renderComponentArt(c, def, sim, stroke, sw, isDark);
-
+    part += renderComponentArt(c, def, sim, stroke, sw, isDark);
+ 
     def.pins.forEach(p => {
       const key = `${c.id}.${p.id}`;
       const pinColor = p.id === "g" || p.id === "n" || p.id === "p7" || p.id === "gnd" ? "#475569" : (p.id === "k" ? "#ef4444" : "#0284c7");
       const pinTextCol = c.type.startsWith("ic74") || c.type === "reg78xx" ? "#e2e8f0" : (isDark ? "#c4b5fd" : "#475569");
-      out += `<circle class="pin ${state.pendingPin === key ? "selected" : ""}" cx="${p.dx}" cy="${p.dy}" r="4.8" fill="${pinColor}" stroke="#fff" stroke-width="1.3"
-                onmousedown="event.stopPropagation();clickPin('${key}')" title="${c.id} Pin ${p.label}"/>
+      part += `<circle class="pin ${state.pendingPin === key ? "selected" : ""}" cx="${p.dx}" cy="${p.dy}" r="4.8" fill="${pinColor}" stroke="#fff" stroke-width="1.3"
+                onmousedown="event.stopPropagation();clickPin('${key}')"><title>${c.id} pin ${p.label}</title></circle>
               <text x="${p.dx}" y="${p.dy < 15 ? p.dy + 13 : p.dy - 7}" text-anchor="middle" font-size="8" font-weight="700" fill="${pinTextCol}">${p.label}</text>`;
     });
-    out += `</g>`;
+    out += `<g transform="translate(${c.x},${c.y})${rot ? ` rotate(${rot} ${def.w / 2} ${def.h / 2})` : ""}" onmousedown="startDrag(event,'${c.id}')" style="cursor:move">`
+      + uprightText(part, rot) + `</g>`;
   });
-
+ 
   svg.innerHTML = out;
 }
-
+ 
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
 }
-
+ 
 /* ---------- inspector ---------- */
 function renderInspector() {
   const panel = $("inspectorPanel");
@@ -459,7 +503,7 @@ function renderInspector() {
   }
   const def = COMP_DEFS[c.type];
   let fields = "";
-
+ 
   if (c.type === "dc_v") fields += `<div class="insp-field"><label>Bias / Supply Voltage VB (V)</label><input type="number" step="0.5" value="${c.props.v}" onchange="updateProp('${c.id}','v',+this.value)"></div>`;
   if (c.type === "ac_v") {
     fields += `<div class="insp-field"><label>Peak Input Voltage Vm (V)</label><input type="number" step="0.5" min="0.5" value="${c.props.vp}" onchange="updateProp('${c.id}','vp',+this.value)"></div>`;
@@ -469,11 +513,9 @@ function renderInspector() {
   if (c.type === "cap") fields += `<div class="insp-field"><label>Capacitance C (µF)</label><input type="number" step="1" min="0.01" value="${c.props.c}" onchange="updateProp('${c.id}','c',+this.value)"></div>`;
   if (c.type === "diode") {
     fields += `<div class="insp-field"><label>Forward Voltage Drop Vf (V)</label><input type="number" step="0.1" value="${c.props.vf}" onchange="updateProp('${c.id}','vf',+this.value)"></div>`;
-    fields += `<button class="btn primary" style="width:100%;margin-bottom:8px" onclick="flipDiode('${c.id}')">⇄ Flip Diode Direction <kbd>F</kbd></button>`;
   }
   if (c.type === "zener") {
     fields += `<div class="insp-field"><label>Zener Voltage Vz (V)</label><input type="number" step="0.1" value="${c.props.vz}" onchange="updateProp('${c.id}','vz',+this.value)"></div>`;
-    fields += `<button class="btn primary" style="width:100%;margin-bottom:8px" onclick="flipDiode('${c.id}')">⇄ Flip Zener Direction <kbd>F</kbd></button>`;
   }
   if (c.type === "reg78xx") {
     fields += `<div class="insp-field"><label>Regulator Model</label><select onchange="updateProp('${c.id}','model',this.value)">
@@ -493,10 +535,22 @@ function renderInspector() {
   if (c.type === "sw") {
     fields += `<button class="btn primary" style="width:100%;margin-bottom:8px" onclick="toggleSwitch('${c.id}')">Toggle Switch <kbd>Space</kbd></button>`;
   }
-
+ 
+  const polar = POLARIZED.includes(c.type);
+  fields += `<div class="insp-actions">
+      <button class="btn" onclick="rotatePart('${c.id}')" title="Turn the part 90° clockwise (Ctrl+R). Its wires stay connected.">⟳ Rotate 90°<small>Ctrl + R</small></button>
+      ${polar ? `<button class="btn primary" onclick="reversePart('${c.id}')" title="Turn the part end for end in the same holes, so its polarity is reversed (Ctrl+Shift+R).">⇄ Reverse polarity<small>Ctrl + Shift + R</small></button>` : ""}
+    </div>`;
+  if (polar && c.type !== "dc_v") {
+    const ends = c.type === "cap" ? ["+", "−"] : ["anode (A)", "cathode (K)"];
+    fields += `<p class="insp-note">Facing: ${["→ right", "↓ down", "← left", "↑ up"][compRot(c) / 90]} (${ends[0]} → ${ends[1]})</p>`;
+  }
+ 
   panel.innerHTML = `
     <h3 style="margin-top:0">${def.name} (${c.id})</h3>
     ${fields}
     <div style="font-size:11.5px;color:var(--mut);margin-top:8px">Shortcut key: <kbd>${def.key}</kbd> • Delete: <kbd>Del</kbd></div>
   `;
 }
+ 
+ 

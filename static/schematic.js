@@ -7,12 +7,12 @@
 */
 (function () {
   "use strict";
-
+ 
   /* ---------- live component values ---------- */
   let COMPS = [];
   const comp = id => COMPS.find(c => c.id === id) || { props: {} };
   const prop = (id, k, d) => { const v = comp(id).props[k]; return v === undefined ? d : v; };
-
+ 
   function fmtR(r) {
     if (r >= 1e6) return +(r / 1e6).toFixed(2) + " MΩ";
     if (r >= 1e3) return +(r / 1e3).toFixed(2) + " kΩ";
@@ -20,13 +20,13 @@
   }
   const fmtC = c => c + " µF";
   const fmtV = v => v + " V";
-
+ 
   /* ---------- drawing primitives ----------
      Every two-terminal part is drawn between two points p and q, with straight leads
      filling the space around the symbol. Axis-aligned parts only. */
   function D() { this.g = []; }
   const P = D.prototype;
-
+ 
   P.wire = function (...pts) {
     this.g.push(`<polyline class="sc-w" points="${pts.map(p => p.join(",")).join(" ")}"/>`);
   };
@@ -34,7 +34,7 @@
   P.text = function (x, y, t, cls = "", anchor = "middle") {
     this.g.push(`<text x="${x}" y="${y}" text-anchor="${anchor}" class="${cls}">${t}</text>`);
   };
-
+ 
   function geom(p, q) {
     const L = Math.hypot(q[0] - p[0], q[1] - p[1]);
     const u = [(q[0] - p[0]) / L, (q[1] - p[1]) / L];
@@ -44,7 +44,7 @@
     return { u, n, m, at, vertical: Math.abs(u[1]) > 0.5 };
   }
   const f = p => p[0].toFixed(1) + "," + p[1].toFixed(1);
-
+ 
   P.leads = function (p, q, h) {
     const G = geom(p, q);
     this.wire(p, G.at(-h));
@@ -61,7 +61,7 @@
       else this.text(G.m[0], G.m[1] + off + 8 + i * 14, t, cls);
     });
   };
-
+ 
   P.res = function (p, q, lines, side) {
     const G = this.leads(p, q, 22);
     const pts = [G.at(-22)];
@@ -193,14 +193,14 @@
       ${this.g.join("\n")}
     </svg>`;
   };
-
+ 
   /* ---------- two-port ladder layout ----------
      Source on the left, a top rail of series parts and shunt branches, a ground rail,
      and the Vo output port on the right. Used by clippers, clampers, multipliers,
      filters and the voltage divider. */
   const TOPY = 74, BOTY = 262;
-
-  function ladder(d, src, seq) {
+ 
+  function ladder(d, src, seq, noOut) {
     const sx = 95, outX = 585, x0 = 150, x1 = 545;
     if (src.kind === "ac") d.ac([sx, TOPY], [sx, BOTY], src.lines);
     else d.bat([sx, TOPY], [sx, BOTY], src.lines, -1);
@@ -223,11 +223,12 @@
         });
       }
     });
+    if (noOut) { d.wire([sx, BOTY], [x1, BOTY]); return; }
     d.wire([x1, TOPY], [outX, TOPY]);
     d.wire([sx, BOTY], [outX, BOTY]);
     d.outPort(outX, TOPY, BOTY);
   }
-
+ 
   // part spec: { k: "res"|"cap"|"diode"|"bat", id, flip }
   // diode: p->q is anode->cathode unless flip. bat: p is + unless flip.
   function drawPart(d, s, p, q) {
@@ -237,22 +238,25 @@
     else if (s.k === "cap") d.cap(p, q, [s.name || "C", fmtC(prop(s.id, "c", 10))], side);
     else if (s.k === "diode") d.diode(a, b, [s.name || "D"], side);
     else if (s.k === "bat") d.bat(a, b, [s.name || "VB", fmtV(prop(s.id, "v", 2))], side);
+    else if (s.k === "zener") d.diode(a, b, [s.name || "Z", "Vz " + fmtV(prop(s.id, "vz", 5.1))], side);
+    else if (s.k === "led") led(d, a, b, s.id, s.name || "LED", side);
+    else if (s.k === "sw") d.sw(p, q, !!prop(s.id, "closed", false), [s.name || "S", ""], s.id, side);
   }
-
+ 
   // LED drawn in its colour with its forward voltage from LED_TYPES
   function led(d, a, k, id, name = "LED", side = 1) {
     const t = ledType(prop(id, "color", "#ef4444"));
     d.diode(a, k, [name, `${t.name}, Vf ${t.vf} V`], side, t.hex);
   }
-
+ 
   const AC = id => ({ kind: "ac", lines: ["Vi", prop(id, "vp", 5) + " V peak"] });
   const DC = (id, name = "V") => ({ kind: "dc", lines: [name, fmtV(prop(id, "v", 5))] });
-
+ 
   /* ---------- diagram catalogue ----------
      Each entry mirrors the preset with the same id in circuit-data.js. */
   const R = (id = "rl", name = "R") => ({ k: "res", id, name });
   const Dd = (flip, name = "D") => ({ k: "diode", id: "d1", flip, name });
-
+ 
   function series(neg, bias) {
     // series clipper: diode in the top rail, R (+ optional VB) across the output
     // positive clipper: cathode faces the source; negative clipper: anode faces the source
@@ -278,7 +282,7 @@
              note: neg ? "Output is shifted down: it swings between about 0 and −2Vm (plus VB if biased)."
                        : "Output is shifted up: it swings between about 0 and +2Vm (plus VB if biased)." };
   }
-
+ 
   const LADDERS = {
     ohms_law: { src: DC("v1", "V"), seq: [{ series: R("r1", "R1") }, { branches: [[R("r2", "R2")]] }],
                 note: "Vo = V × R2 / (R1 + R2)." },
@@ -305,7 +309,7 @@
     rc_hpf: { src: AC("vi"), seq: [{ series: { k: "cap", id: "c1", name: "C" } }, { branches: [[R("r1", "R")]] }],
               note: "fc = 1 / (2πRC). C blocks DC and low frequencies." },
   };
-
+ 
   /* ---------- hand-placed diagrams ---------- */
   const CUSTOM = {
     wheatstone(d) {
@@ -480,7 +484,7 @@
       return "A1 + B1 = 1 + 1 = 10₂, so S2 goes high. VCC = pin 5, GND = pin 12.";
     },
   };
-
+ 
   // Cockcroft-Walton ladder in the textbook zig-zag layout: pump capacitors on the top row,
   // smoothing capacitors on the bottom row, diodes zig-zagging between them.
   function multiplierLadder(d, stages) {
@@ -517,7 +521,7 @@
     d.text(580, 284, "to ground", "sc-sub");
     return { note: "Vo is taken across C2 + C4 (2Vm + 2Vm ≈ 4Vm − 4 × 0.7 V).", h: 390 };
   }
-
+ 
   // +5 V supply and the two input switches used by the logic diagrams
   function inputSwitches(d) {
     d.bat([62, 80], [62, 262], ["5 V"], -1);
@@ -575,16 +579,254 @@
     return type === "and" ? "Series switches: the LED lights only when A AND B are closed."
                           : "Parallel switches: the LED lights when A OR B is closed.";
   }
-
+ 
   function logicDiagram(id, switches, note) {
     if (!window.LogicLab) return { raw: "", note };
     const bits = switches.map(sw => prop(sw, "closed", false) ? 1 : 0);
     return { raw: LogicLab.diagram(id, bits, false), note };
   }
-
+ 
+  /* ---------- diagrams drawn from the student's own board ----------
+     1. If the board is a source, a chain of series parts along the top and branches to ground,
+        it is drawn as a textbook ladder (like the clipper and clamper diagrams).
+     2. Anything else (transistors, ICs, bridges...) is drawn as a schematic of the board itself:
+        every part becomes its symbol at the same place and angle, joined by the same wires. */
+  const TWO_PIN = { res: ["a", "b"], cap: ["a", "b"], diode: ["a", "k"], zener: ["a", "k"], led: ["a", "k"], sw: ["a", "b"], dc_v: ["p", "n"] };
+  const PREFIX = { res: "R", cap: "C", diode: "D", zener: "Z", led: "LED", sw: "S", dc_v: "VB", npn: "Q", reg78xx: "U", probe: "Vo" };
+ 
+  function nets(comps, wires) {
+    const parent = {};
+    const find = x => {
+      if (parent[x] === undefined) parent[x] = x;
+      while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; }
+      return x;
+    };
+    const union = (a, b) => { const ra = find(a), rb = find(b); if (ra !== rb) parent[ra] = rb; };
+    comps.forEach(c => {
+      COMP_DEFS[c.type].pins.forEach(p => find(`${c.id}.${p.id}`));
+      if (c.type === "gnd") union(`${c.id}.g`, "GND");
+    });
+    find("GND");
+    wires.forEach(w => union(w.from, w.to));
+    return { net: pin => find(pin), gnd: find("GND") };
+  }
+ 
+  // the set of connections, ignoring positions, angles and values
+  function signature(comps, wires) {
+    const N = nets(comps, wires), groups = {};
+    comps.forEach(c => COMP_DEFS[c.type].pins.forEach(p => {
+      const k = `${c.id}.${p.id}`, r = N.net(k);
+      (groups[r] = groups[r] || []).push(c.type === "gnd" ? "GND" : k);
+    }));
+    return comps.map(c => c.id + ":" + c.type).sort().join(",") + "|"
+      + Object.values(groups).map(g => [...new Set(g)].sort().join("+")).sort().join("|");
+  }
+  function matchesPreset(id, board) {
+    const p = typeof PRESETS !== "undefined" && PRESETS[id];
+    return !!p && signature(p.comps, p.wires) === signature(board.comps, board.wires);
+  }
+ 
+  function partNames(comps) {
+    const count = {}, names = {};
+    comps.forEach(c => {
+      const pre = PREFIX[c.type];
+      if (!pre) return;
+      count[pre] = (count[pre] || 0) + 1;
+      names[c.id] = pre;
+    });
+    const seen = {};
+    comps.forEach(c => {
+      const pre = PREFIX[c.type];
+      if (!pre) return;
+      seen[pre] = (seen[pre] || 0) + 1;
+      names[c.id] = count[pre] > 1 ? pre + seen[pre] : pre;
+    });
+    return names;
+  }
+ 
+  function tryLadder(comps, wires) {
+    const wired = new Set();
+    wires.forEach(w => { wired.add(w.from.split(".")[0]); wired.add(w.to.split(".")[0]); });
+    const used = comps.filter(c => wired.has(c.id) || c.type === "gnd");
+    const srcs = used.filter(c => c.type === "ac_v");
+    const src = srcs[0] || used.find(c => c.type === "dc_v");
+    if (!src || srcs.length > 1) return null;
+    if (used.some(c => !TWO_PIN[c.type] && !["gnd", "probe", "ac_v"].includes(c.type))) return null;
+    const N = nets(used, wires), G = N.gnd;
+    const net = (c, pin) => N.net(`${c.id}.${pin}`);
+    if (net(src, "n") !== G || net(src, "p") === G) return null;
+    const names = partNames(used);
+ 
+    const els = used.filter(c => c !== src && TWO_PIN[c.type]).map(c => {
+      const [p1, p2] = TWO_PIN[c.type];
+      return { c, p1, p2, n1: net(c, p1), n2: net(c, p2) };
+    });
+    if (els.some(e => e.n1 === e.n2)) return null;          // a part shorted by its own wire
+    const inNet = net(src, "p");
+    const probe = used.find(c => c.type === "probe");
+    const touches = (e, n) => e.n1 === n || e.n2 === n;
+    const other = (e, n) => (e.n1 === n ? e.n2 : e.n1);
+ 
+    // shortest path of series parts from the source to the probe (or the farthest node)
+    const prev = { [inNet]: null }, order = [inNet];
+    for (let i = 0; i < order.length; i++) {
+      const n = order[i];
+      els.forEach(e => {
+        if (!touches(e, n)) return;
+        const m = other(e, n);
+        if (m === G || m in prev) return;
+        prev[m] = { n, e };
+        order.push(m);
+      });
+    }
+    let outNet = probe ? net(probe, "in") : order[order.length - 1];
+    if (!(outNet in prev)) return null;
+    const main = [], series = [];
+    for (let n = outNet; n !== null && n !== undefined; n = prev[n] && prev[n].n) {
+      main.unshift(n);
+      if (prev[n]) series.unshift(prev[n].e);
+    }
+    const left = new Set(els.filter(e => !series.includes(e)));
+    const spec = (e, fromNet) => {
+      const flip = e.n1 !== fromNet;   // pin 1 (anode, +, a) is on the far side
+      const k = { res: "res", cap: "cap", diode: "diode", zener: "zener", led: "led", sw: "sw", dc_v: "bat" }[e.c.type];
+      return { k, id: e.c.id, name: names[e.c.id], flip };
+    };
+ 
+    const seq = [];
+    for (let i = 0; i < main.length; i++) {
+      if (i > 0) seq.push({ series: spec(series[i - 1], main[i - 1]) });
+      const branches = [];
+      // follow each unused part from this node down to ground through nodes with nothing else on them
+      for (const e0 of [...left].filter(e => touches(e, main[i]))) {
+        if (!left.has(e0)) continue;
+        const chain = [];
+        let e = e0, at = main[i];
+        for (;;) {
+          chain.push(spec(e, at));
+          left.delete(e);
+          const nx = other(e, at);
+          if (nx === G) break;
+          if (main.includes(nx)) return null;          // a part bridging two top-rail nodes
+          const more = [...left].filter(x => touches(x, nx));
+          if (more.length !== 1) return null;          // a node that splits: not a simple ladder
+          at = nx; e = more[0];
+        }
+        branches.push(chain);
+      }
+      if (branches.length) seq.push({ branches });
+    }
+    if (left.size || !seq.length) return null;
+    const sourceLines = src.type === "ac_v" ? AC(src.id).lines : DC(src.id, "V").lines;
+    return { src: { kind: src.type === "ac_v" ? "ac" : "dc", lines: sourceLines }, seq, noOut: !probe };
+  }
+ 
+  /* symbol of each part in its own board box, so it lines up with the board's pins and wires */
+  function skinPart(c, names) {
+    const def = COMP_DEFS[c.type], v = c.props || {};
+    const nm = names[c.id] || "";
+    const L = (x1, y1, x2, y2, cls = "sc-w") => `<line class="${cls}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`;
+    const T = (x, y, t, cls = "sc-lbl", a = "middle") => `<text x="${x}" y="${y}" text-anchor="${a}" class="${cls}">${t}</text>`;
+    const pin = id => def.pins.find(p => p.id === id);
+    let g = "";
+    const two = (draw) => { const [a, b] = TWO_PIN[c.type].map(pin); g += draw(a.dx, b.dx, a.dy); };
+    if (c.type === "res") two((x1, x2, y) => {
+      const m = (x1 + x2) / 2, pts = [[m - 22, y]];
+      for (let i = 0; i < 6; i++) pts.push([m - 22 + (i + 0.5) * 44 / 6, y + (i % 2 ? -7 : 7)]);
+      pts.push([m + 22, y]);
+      return L(x1, y, m - 22, y) + L(m + 22, y, x2, y)
+        + `<polyline class="sc-part" points="${pts.map(p => p.join(",")).join(" ")}"/>`
+        + T(m, y - 12, nm) + T(m, y + 22, fmtR(v.r), "sc-sub");
+    });
+    else if (c.type === "cap") two((x1, x2, y) => {
+      const m = (x1 + x2) / 2;
+      return L(x1, y, m - 5, y) + L(m + 5, y, x2, y) + L(m - 5, y - 13, m - 5, y + 13, "sc-part") + L(m + 5, y - 13, m + 5, y + 13, "sc-part")
+        + T(m - 14, y - 6, "+", "sc-pm") + T(m, y - 17, nm) + T(m, y + 27, fmtC(v.c), "sc-sub");
+    });
+    else if (["diode", "zener", "led"].includes(c.type)) two((x1, x2, y) => {
+      const m = (x1 + x2) / 2, col = c.type === "led" ? ` style="fill:${ledType(v.color).hex}"` : "";
+      let s = L(x1, y, m - 10, y) + L(m + 10, y, x2, y)
+        + `<polygon class="sc-fill"${col} points="${m - 10},${y - 9} ${m - 10},${y + 9} ${m + 10},${y}"/>` + L(m + 10, y - 9, m + 10, y + 9, "sc-part");
+      if (c.type === "zener") s += L(m + 10, y - 9, m + 15, y - 12, "sc-part") + L(m + 10, y + 9, m + 5, y + 12, "sc-part");
+      if (c.type === "led") s += L(m - 1, y - 12, m + 6, y - 20, "sc-part thin") + L(m + 5, y - 12, m + 12, y - 20, "sc-part thin");
+      const sub = c.type === "zener" ? "Vz " + fmtV(v.vz) : c.type === "led" ? `${ledType(v.color).name}, ${ledType(v.color).vf} V` : "";
+      return s + T(m, y - 15, nm) + (sub ? T(m, y + 24, sub, "sc-sub") : "") + T(x1 + 6, y - 5, "A", "sc-pin") + T(x2 - 6, y - 5, "K", "sc-pin");
+    });
+    else if (c.type === "sw") two((x1, x2, y) => {
+      const m = (x1 + x2) / 2, on = !!v.closed;
+      return L(x1, y, m - 18, y) + L(m + 18, y, x2, y)
+        + `<g class="sc-swg" data-sw="${c.id}" style="cursor:pointer"><rect x="${m - 26}" y="${y - 22}" width="52" height="34" fill="transparent"/>`
+        + `<line class="sc-lever ${on ? "on" : ""}" x1="${m - 18}" y1="${y}" x2="${on ? m + 18 : m + 12}" y2="${on ? y : y - 14}"/>`
+        + `<circle class="sc-term" cx="${m - 18}" cy="${y}" r="3"/><circle class="sc-term" cx="${m + 18}" cy="${y}" r="3"/></g>`
+        + T(m, y + 20, `${nm} ${on ? "closed" : "open"}`, "sc-sub");
+    });
+    else if (c.type === "dc_v") {
+      const p = pin("p"), n = pin("n"), x = 58;
+      g += `<polyline class="sc-w" points="${p.dx},${p.dy} ${x},${p.dy} ${x},${p.dy + 6}"/><polyline class="sc-w" points="${n.dx},${n.dy} ${x},${n.dy} ${x},${n.dy - 8}"/>`
+        + L(x - 14, p.dy + 6, x + 14, p.dy + 6, "sc-part thick") + L(x - 8, n.dy - 8, x + 8, n.dy - 8, "sc-part")
+        + T(x + 20, p.dy + 4, "+", "sc-pm") + T(x + 20, n.dy + 2, "−", "sc-pm")
+        + T(x - 22, p.dy + 10, nm || "V", "sc-lbl", "end") + T(x - 22, p.dy + 24, fmtV(v.v), "sc-sub", "end");
+    } else if (c.type === "ac_v") {
+      const p = pin("p"), n = pin("n"), cx = 48, cy = 28, r = 14;
+      g += L(p.dx, p.dy, cx + 9, p.dy) + L(n.dx, n.dy, cx + 9, n.dy)
+        + `<circle class="sc-part" cx="${cx}" cy="${cy}" r="${r}"/><path class="sc-part" d="M${cx - 8},${cy} q4,-9 8,0 t8,0"/>`
+        + T(cx, cy - r - 4, "Vi", "sc-lbl") + T(cx, cy + r + 13, `${v.vp} V, ${v.freq} Hz`, "sc-sub") + T(cx + 18, p.dy - 2, "+", "sc-pm", "start");
+    } else if (c.type === "gnd") {
+      g += L(28, 4, 28, 20) + L(14, 20, 42, 20, "sc-part") + L(19, 26, 37, 26, "sc-part") + L(24, 32, 32, 32, "sc-part");
+    } else if (c.type === "probe") {
+      g += L(4, 21, 22, 21) + `<circle class="sc-term" cx="26" cy="21" r="4"/>` + T(36, 26, "Vo", "sc-out", "start");
+    } else if (c.type === "npn") {
+      const B = pin("b"), C = pin("c"), E = pin("e"), x = 40, y = 35;
+      g += `<circle class="sc-part" cx="${x}" cy="${y}" r="20"/>` + L(x - 8, y - 12, x - 8, y + 12, "sc-part thick")
+        + L(B.dx, B.dy, x - 8, y) + `<polyline class="sc-part" points="${x - 8},${y - 5} ${C.dx},${C.dy + 12} ${C.dx},${C.dy}"/>`
+        + `<polyline class="sc-part" points="${x - 8},${y + 5} ${E.dx},${E.dy - 12} ${E.dx},${E.dy}"/>`
+        + `<polygon class="sc-fill" points="${E.dx},${E.dy - 12} ${E.dx - 10},${E.dy - 15} ${E.dx - 5},${E.dy - 21}"/>`
+        + T(x - 24, y - 24, nm, "sc-lbl") + T(B.dx + 6, B.dy - 5, "B", "sc-pin") + T(C.dx + 8, C.dy + 6, "C", "sc-pin", "start") + T(E.dx + 8, E.dy, "E", "sc-pin", "start");
+    } else {
+      // regulator and 74xx ICs: a labelled box with numbered pins
+      g += `<rect class="sc-box" x="2" y="10" width="${def.w - 4}" height="${def.h - 20}" rx="5"/>`
+        + T(def.w / 2, def.h / 2 + 5, c.props.part || c.props.model || def.name, "sc-lbl");
+      def.pins.forEach(p => {
+        const y2 = p.dy < def.h / 2 ? 10 : def.h - 10;
+        g += L(p.dx, p.dy, p.dx, y2) + T(p.dx, p.dy < def.h / 2 ? 22 : def.h - 14, p.label.split(":")[0], "sc-pin");
+      });
+    }
+    return g;
+  }
+ 
+  function skinSchematic(comps, wires) {
+    const names = partNames(comps);
+    let g = "";
+    routeWires(comps, wires).forEach(({ pts }) => { g += `<polyline class="sc-w" points="${pts.map(p => p.join(",")).join(" ")}"/>`; });
+    const ends = {};
+    wires.forEach(w => [w.from, w.to].forEach(k => { ends[k] = (ends[k] || 0) + 1; }));
+    comps.forEach(c => {
+      const def = COMP_DEFS[c.type], rot = compRot(c);
+      g += `<g transform="translate(${c.x},${c.y})${rot ? ` rotate(${rot} ${def.w / 2} ${def.h / 2})` : ""}">${uprightText(skinPart(c, names), rot)}</g>`;
+      def.pins.forEach(p => {
+        if ((ends[`${c.id}.${p.id}`] || 0) >= 2) { const q = getPinPos(c, p.id); g += `<circle class="sc-dot" cx="${q.x}" cy="${q.y}" r="3.6"/>`; }
+      });
+    });
+    return `<svg class="sc-svg" viewBox="0 0 ${BOARD_W} ${BOARD_H}" role="img" aria-label="Circuit diagram of your board">${g}</svg>`;
+  }
+ 
+  function autoDiagram(board, title, note) {
+    const { comps, wires } = board;
+    COMPS = comps;
+    if (!comps.length) return `<div class="sc-empty">Add parts to the board and the diagram appears here.</div>`;
+    const lad = tryLadder(comps, wires);
+    if (lad) {
+      const d = new D();
+      ladder(d, lad.src, lad.seq, lad.noOut);
+      return d.svg(title, note || (lad.noOut ? "Add a Vo probe [P] to mark the output." : "Drawn live from your board."));
+    }
+    return `<div class="sc-raw"><div class="sc-raw-title">${title}</div>${skinSchematic(comps, wires)}`
+      + `<p class="sc-raw-note">${note || "Drawn live from your board: each part is shown as its symbol, joined by the same wires."}</p></div>`;
+  }
+ 
   /* ---------- public API ---------- */
   function has(id) { return !!(LADDERS[id] || CUSTOM[id]); }
-
+ 
   function render(id) {
     const d = new D();
     let note = "";
@@ -602,18 +844,34 @@
     else return `<div class="sc-empty">No diagram for this circuit yet.</div>`;
     return d.svg(v || id, note);
   }
-
+ 
+  // the diagram for whichever board is showing: the textbook drawing while the ready-made circuit
+  // is unchanged, otherwise a diagram drawn from the board itself
+  function current() {
+    const board = state.boards[state.boardMode];
+    if (state.boardMode === "reference") {
+      if (has(state.variantId) && matchesPreset(state.variantId, board)) {
+        COMPS = board.comps;
+        return render(state.variantId);
+      }
+      return autoDiagram(board, "Your changed circuit", "Drawn from your changed board. ↺ Reset restores the textbook drawing.");
+    }
+    return autoDiagram(board, "Your circuit");
+  }
+ 
   function refresh() {
-    const host = document.getElementById("schematicView");
-    if (!host || host.hidden) return;
-    COMPS = (state.boards.reference && state.boards.reference.comps) || [];
-    host.innerHTML = render(state.variantId);
-    host.querySelectorAll("[data-sw]").forEach(g => {
-      g.onclick = () => toggleSwitch(g.dataset.sw);
+    ["schematicView", "liveSchematic"].forEach(hostId => {
+      const host = document.getElementById(hostId);
+      if (!host || host.hidden || host.closest("[hidden]")) return;
+      host.innerHTML = current();
+      host.querySelectorAll("[data-sw]").forEach(g => {
+        g.onclick = () => toggleSwitch(g.dataset.sw);
+      });
     });
   }
-
+ 
   function renderFor(id, comps) { COMPS = comps || []; return render(id); }
-
-  window.Schematic = { has, refresh, renderFor };
+ 
+  window.Schematic = { has, refresh, renderFor, signature, tryLadder };
 })();
+ 

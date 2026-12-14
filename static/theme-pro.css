@@ -1,5 +1,5 @@
 /* theme-pro.css - polish layer over style.css: refined typography, depth and motion. */
-
+ 
 :root {
   --radius-lg: 16px;
   --radius-md: 11px;
@@ -8,14 +8,14 @@
   --font-ui: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
-
+ 
 body {
   font-family: var(--font-ui);
   font-feature-settings: "cv11", "ss01";
   -webkit-font-smoothing: antialiased;
   letter-spacing: 0.005em;
 }
-
+ 
 /* header: slim, glassy bar */
 header {
   border-radius: var(--radius-lg);
@@ -25,7 +25,7 @@ header {
 }
 .brand { font-family: var(--font-ui); font-weight: 750; letter-spacing: -0.02em; }
 .logo { border-radius: 10px; }
-
+ 
 /* buttons: consistent press feedback and focus rings */
 .pill-btn, .btn, .track-btn, .subtab, .chip, .comp-btn, .topic-item, .quiz-opt {
   transition: background-color .18s var(--ease), border-color .18s var(--ease),
@@ -39,13 +39,13 @@ header {
   outline-offset: 2px;
 }
 .pill-btn.active, .track-btn.active { box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 35%, transparent); }
-
+ 
 /* sidebar: quieter list with a clear active state */
 .sidebar { border-radius: var(--radius-lg); }
 .topic-item { border-radius: var(--radius-sm); font-weight: 600; }
 .topic-item.active { box-shadow: inset 3px 0 0 var(--accent); }
 .chk-dot { transition: all .2s var(--ease); }
-
+ 
 /* panels and cards */
 .panel { border-radius: var(--radius-lg); padding: 18px 22px; }
 .box { border-radius: var(--radius-md); background: color-mix(in srgb, var(--sub-bg) 92%, var(--card)); }
@@ -53,7 +53,7 @@ header {
 .canvas-wrap { border-radius: var(--radius-md); box-shadow: inset 0 1px 0 rgba(255,255,255,0.03), var(--shadow); }
 .toolbar { background: color-mix(in srgb, var(--card) 96%, transparent); }
 .subtabs { border-bottom-color: var(--line); }
-
+ 
 /* oscilloscope: rounded, inset screen with a subtle bezel */
 .scope-box {
   border-radius: var(--radius-md);
@@ -65,38 +65,68 @@ header {
 .scope-head { font-family: var(--font-ui); font-size: 12px; font-weight: 600; color: #b3abd9; }
 #scopeReadout { font-family: var(--font-mono); font-size: 11.5px; color: #ddd6fe; }
 canvas#scopeCanvas { border-radius: 8px; }
-
+ 
 /* quiz */
 .quiz-opt { border-radius: var(--radius-sm); font-weight: 600; }
 .quiz-opt:not(:disabled):hover { border-color: var(--accent); background: var(--accent-bg); }
 .quiz-opt:disabled { opacity: .92; }
-
+ 
 /* tutor chat */
 .chat-dock { border-radius: 18px; }
 .chat-head { border-radius: 18px 18px 0 0; }
 .msg { border-radius: 14px; }
 .msg.bot { border-radius: 14px 14px 14px 4px; }
 .msg.user { border-radius: 14px 14px 4px 14px; }
-.msg.pending { opacity: .7; font-style: italic; }
+.msg.pending { opacity: .85; }
 .chat-form input { border-radius: 10px; }
 .chat-fab { letter-spacing: .01em; }
-
+ 
+/* tutor chat: bigger panel, formatted replies, typing dots */
+.chat-dock { width: 420px; height: 600px; max-height: 80vh; transition: width .2s, height .2s; }
+.chat-dock.wide { width: min(760px, calc(100vw - 40px)); height: min(820px, 86vh); }
+.chat-status { font-size: 11px; color: #c4b5fd; }
+.chat-status.offline { color: #fbbf24; }
+.chat-head-btns { display: flex; gap: 4px; align-items: center; }
+.chat-head-btns button { background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.14); color: #ede9ff; border-radius: 8px; padding: 4px 8px; font-size: 12px; font-weight: 700; cursor: pointer; }
+.chat-head-btns button:hover { background: rgba(255,255,255,.18); }
+.msg { white-space: normal; max-width: 92%; }
+.msg.bot.err { border-color: #f59e0b; }
+.msg p { margin: 0 0 7px; }
+.msg p:last-child, .msg ul:last-child, .msg ol:last-child, .msg pre:last-child { margin-bottom: 0; }
+.msg ul, .msg ol { margin: 2px 0 8px; padding-left: 20px; }
+.msg li { margin: 2px 0; }
+.msg h4 { margin: 8px 0 5px; font-size: 13.5px; }
+.msg code { background: var(--sub-bg); border: 1px solid var(--line); border-radius: 5px; padding: 0 4px; font-size: 12px; }
+.msg pre { background: var(--sub-bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; overflow-x: auto; margin: 4px 0 8px; }
+.msg pre code { border: 0; padding: 0; background: none; }
+.msg a { color: var(--accent); }
+.chat-form { align-items: flex-end; }
+.chat-form textarea { flex: 1; resize: none; min-height: 36px; max-height: 140px; border: 1px solid var(--line); background: var(--sub-bg); color: var(--fg); border-radius: 10px; padding: 8px 10px; outline: none; font: inherit; font-size: 13px; line-height: 1.4; }
+.chat-form textarea:focus { border-color: var(--accent); }
+.chat-form .btn.stop { background: #ef4444; }
+.chip { cursor: pointer; }
+.typing { display: inline-flex; gap: 4px; padding: 3px 0; }
+.typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); opacity: .4; animation: typing 1s infinite; }
+.typing i:nth-child(2) { animation-delay: .15s; }
+.typing i:nth-child(3) { animation-delay: .3s; }
+@keyframes typing { 0%, 100% { opacity: .25; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-3px); } }
+ 
 /* toast */
 .toast { border-radius: 12px; font-family: var(--font-ui); }
-
+ 
 /* modal */
 .modal-card { border-radius: 18px; }
-
+ 
 /* scrollbars */
 * { scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--mut) 40%, transparent) transparent; }
-
+ 
 /* small screens */
 @media (max-width: 640px) {
   .panel { padding: 14px; }
   .brand { font-size: 17px; }
   .top-controls { width: 100%; }
 }
-
+ 
 /* ---------- switch-logic simulator ---------- */
 .sl-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; margin-top: 12px; }
 @media (max-width: 1000px) { .sl-layout { grid-template-columns: 1fr; } }
@@ -155,7 +185,7 @@ canvas#scopeCanvas { border-radius: 8px; }
 .sl-svg .sl-swl { font-weight: 700; font-size: 12.5px; }
 .sl-svg .sl-sws { fill: var(--mut); font-size: 11px; }
 .sl-xbox { fill: color-mix(in srgb, var(--accent) 6%, transparent); stroke: var(--mut); stroke-width: 1.2; stroke-dasharray: 4 4; }
-
+ 
 /* ---------- circuit diagram view ---------- */
 .schematic-view { background: var(--board); border-top: 1px solid var(--line); min-height: 465px; display: flex; align-items: center; }
 .schematic-view[hidden] { display: none; }
@@ -191,7 +221,7 @@ canvas#scopeCanvas { border-radius: 8px; }
 .pal-search { width: 100%; box-sizing: border-box; padding: 7px 10px; margin-bottom: 8px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--card); color: var(--fg); font: inherit; font-size: 12.5px; }
 .pal-search:focus { border-color: var(--accent); }
 .pal-hint { font-size: 11.5px; color: var(--mut); margin: 10px 2px 0; line-height: 1.45; }
-
+ 
 /* ---------- K-map lab ---------- */
 .km-layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 14px; margin-top: 12px; }
 @media (max-width: 1000px) { .km-layout { grid-template-columns: 1fr; } }
@@ -236,7 +266,7 @@ canvas#scopeCanvas { border-radius: 8px; }
 .km-table .km-mi { color: var(--mut); font-size: 11px; }
 .km-table td.dc { color: var(--warn); font-weight: 700; }
 .km-learn p { font-size: 12.5px; line-height: 1.55; margin: 0 0 8px; }
-
+ 
 /* ---------- logic circuit simulator ---------- */
 .ll-diagram { background: var(--board); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 8px 0; overflow-x: auto; }
 .ll-svg { width: 100%; min-width: 560px; height: auto; display: block; }
@@ -277,12 +307,12 @@ canvas#scopeCanvas { border-radius: 8px; }
 .ll-kmtitle span { font-weight: 500; color: var(--mut); font-size: 12px; }
 .ll-kmexpr { font-size: 14px; margin-top: 4px; }
 .ll-ics { font-size: 13px; margin: 0; }
-
+ 
 /* gate-level diagram inside the circuit-diagram view */
 .sc-raw { width: 100%; padding: 10px 16px; }
 .sc-raw-title { font-size: 13px; font-weight: 700; color: var(--mut); margin-bottom: 6px; }
 .sc-raw-note { font-size: 12px; color: var(--mut); font-style: italic; margin: 6px 0 0; }
-
+ 
 /* =====================================================================
    Learning-first layout: welcome page, step guide, learn page, sidebar
    ===================================================================== */
@@ -296,7 +326,7 @@ html[data-theme="dark"] .panel, html[data-theme="dark"] .sidebar, html[data-them
 .nav-sep { width: 1px; height: 22px; background: var(--line); margin: 0 2px; }
 .pill-btn.ghost { background: transparent; }
 .student-box { display: inline-flex; align-items: center; gap: 4px; }
-
+ 
 /* welcome page uses the full width */
 .main-grid.home { grid-template-columns: 1fr; }
 .main-grid.home .sidebar { display: none; }
@@ -328,7 +358,7 @@ html[data-theme="dark"] .panel, html[data-theme="dark"] .sidebar, html[data-them
 @media (prefers-reduced-motion: reduce) { .hero-out { animation: none; stroke-dashoffset: 0; } }
 .hero-lbl { font: 600 11px var(--font-ui); fill: #c4b5fd; }
 .hero-lbl.out { fill: #67e8f9; }
-
+ 
 .home-h2 { font-size: 18px; margin: 6px 2px -8px; letter-spacing: -0.01em; }
 .how { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 @media (max-width: 800px) { .how { grid-template-columns: 1fr; } }
@@ -337,7 +367,7 @@ html[data-theme="dark"] .panel, html[data-theme="dark"] .sidebar, html[data-them
 .how-card p { margin: 0; color: var(--mut); font-size: 13.5px; line-height: 1.55; }
 .how-ico { font-size: 24px; width: 46px; height: 46px; display: grid; place-items: center; border-radius: 12px; background: var(--accent-bg); }
 .how-num { position: absolute; top: 14px; right: 16px; font-weight: 800; font-size: 13px; color: var(--accent); opacity: .7; }
-
+ 
 .paths { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 @media (max-width: 900px) { .paths { grid-template-columns: 1fr; } }
 .path-card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px; box-shadow: var(--shadow); display: flex; flex-direction: column; }
@@ -352,19 +382,19 @@ html[data-theme="dark"] .panel, html[data-theme="dark"] .sidebar, html[data-them
 .path-list button:hover { background: var(--accent-bg); border-color: color-mix(in srgb, var(--accent) 35%, transparent); }
 .path-list .t-title { flex: 1; }
 .path-list button.done .t-num { background: var(--ok); color: #0b1a10; border-color: var(--ok); }
-
+ 
 .t-num { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 11.5px; font-weight: 800;
   border: 1.5px solid color-mix(in srgb, var(--accent) 45%, var(--line)); color: var(--accent); background: transparent; }
 .lvl { flex: none; font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; letter-spacing: .02em; }
 .lvl-beginner { background: var(--ok-bg); color: var(--ok); }
 .lvl-core { background: var(--accent-bg); color: var(--accent); }
 .lvl-advanced { background: var(--warn-bg); color: var(--warn); }
-
+ 
 .tips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 @media (max-width: 1000px) { .tips { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .tip { font-size: 13px; color: var(--mut); padding: 12px 14px; border-radius: 12px; border: 1px dashed color-mix(in srgb, var(--accent) 30%, var(--line)); background: var(--sub-bg); line-height: 1.5; }
 .tip b { color: var(--fg); }
-
+ 
 /* sidebar */
 .track-progress, .path-progress { display: flex; align-items: center; gap: 10px; }
 .track-progress { margin: 10px 4px 8px; font-size: 11.5px; color: var(--mut); white-space: nowrap; }
@@ -373,7 +403,7 @@ html[data-theme="dark"] .panel, html[data-theme="dark"] .sidebar, html[data-them
 .topic-item { display: flex; align-items: center; gap: 9px; }
 .topic-item .t-title { flex: 1; text-align: left; }
 .topic-item.active .t-num { background: var(--brand-grad); color: #fff; border-color: transparent; }
-
+ 
 /* topic header and the three-step guide */
 .topic-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-wrap: wrap; }
 .topic-head h1 { margin: 4px 0 4px; font-size: 23px; letter-spacing: -0.01em; }
@@ -396,7 +426,7 @@ html[data-theme="dark"] .panel, html[data-theme="dark"] .sidebar, html[data-them
 @media (max-width: 700px) { .step-line { display: none; } }
 .lab-views { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
 .lab-views-lbl { font-size: 12px; font-weight: 700; color: var(--mut); }
-
+ 
 /* learn page */
 .learn { display: flex; flex-direction: column; gap: 14px; }
 .learn-card { background: var(--sub-bg); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; }
@@ -415,11 +445,11 @@ html[data-theme="dark"] .panel, html[data-theme="dark"] .sidebar, html[data-them
 .learn-next { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; padding: 16px 20px; border-radius: 16px;
   border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); background: var(--accent-bg); }
 .learn-next span { color: var(--mut); font-size: 13.5px; }
-
+ 
 /* quiz result */
 .quiz-result { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 6px;
   padding: 14px 18px; border-radius: 14px; background: var(--accent-bg); border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); }
-
+ 
 /* optional keyboard shortcuts */
 .shortcut-details { border-bottom: 1px solid var(--line); }
 .shortcut-details summary { cursor: pointer; padding: 7px 12px; font-size: 12px; font-weight: 700; color: var(--mut); list-style: none; }
@@ -428,7 +458,7 @@ html[data-theme="dark"] .panel, html[data-theme="dark"] .sidebar, html[data-them
 .shortcut-details[open] summary::before { content: "▾ "; }
 .shortcut-details summary span { font-weight: 500; }
 .shortcut-details .shortcut-bar { border-top: 1px solid var(--line); }
-
+ 
 /* ---------- signal trace, derivations, De Morgan ---------- */
 .ll-wire.unk { stroke: color-mix(in srgb, var(--mut) 45%, transparent); stroke-dasharray: 5 5; }
 .ll-dot.unk { fill: color-mix(in srgb, var(--mut) 45%, transparent); }
@@ -453,7 +483,7 @@ html[data-theme="dark"] .panel, html[data-theme="dark"] .sidebar, html[data-them
 .tr-v.lo { color: var(--mut); background: var(--sub-bg); }
 html[data-theme="dark"] .tr-v.hi { color: #4ade80; }
 .tr-e { margin-left: auto; color: var(--mut); font-size: 12.5px; font-family: var(--font-mono); }
-
+ 
 .derive { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .derive li { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto auto; gap: 4px 10px; align-items: center; padding: 8px 10px;
   border-radius: 10px; background: var(--card); border: 1px solid var(--line); }
@@ -470,7 +500,7 @@ html[data-theme="dark"] .tr-v.hi { color: #4ade80; }
 .law-chip.dm i { color: var(--accent); opacity: .85; }
 @media (max-width: 700px) { .derive li { grid-template-columns: 28px 1fr; } .law-chip { justify-self: start; grid-column: 2; } }
 .law-ok { font-weight: 700; color: var(--ok); margin: 8px 0 0; font-size: 13px; }
-
+ 
 .bl { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
 .bl .box { margin: 0; }
 .bl-form { display: flex; gap: 8px; }
@@ -487,3 +517,21 @@ html[data-theme="dark"] .tr-v.hi { color: #4ade80; }
 .dm-card small { color: var(--mut); font-size: 12px; line-height: 1.45; }
 #blView button:disabled { opacity: .4; cursor: not-allowed; }
 .bl mark, .ll-trace mark { background: color-mix(in srgb, #facc15 35%, transparent); color: inherit; border-radius: 4px; padding: 0 3px; }
+ 
+/* ---------- inspector: rotate / reverse ---------- */
+.insp-actions { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 8px; }
+.insp-actions .btn { width: 100%; justify-content: center; }
+.insp-note { font-size: 12px; color: var(--mut); margin: 0 0 8px; }
+ 
+/* ---------- live circuit diagram under the sandbox board ---------- */
+.live-sc { margin-top: 12px; border: 1px solid var(--line); border-radius: var(--radius-sm, 12px); background: var(--card); overflow: hidden; }
+.live-sc > summary { cursor: pointer; padding: 10px 14px; font-weight: 700; font-size: 13.5px; list-style: none; }
+.live-sc > summary::-webkit-details-marker { display: none; }
+.live-sc > summary::before { content: "▸ "; color: var(--accent); }
+.live-sc[open] > summary::before { content: "▾ "; }
+.live-sc > summary small { font-weight: 500; color: var(--mut); }
+.live-sc .schematic-view { padding: 0 10px 10px; }
+.insp-actions .btn { flex-direction: column; gap: 1px; line-height: 1.2; padding-top: 7px; padding-bottom: 7px; }
+.insp-actions .btn small { font-size: 10.5px; font-weight: 600; opacity: .75; }
+.chat-head-btns button { white-space: nowrap; }
+ 

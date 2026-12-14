@@ -1,14 +1,14 @@
 /* Component definitions, hotkeys and pre-built circuit presets. */
-
+ 
 const COMP_DEFS = {
   dc_v:   { name:"DC Battery", key:"V", cat:"Sources", w:86, h:56, props:{ v:5 }, pins:[{id:"p",label:"+",dx:86,dy:18},{id:"n",label:"-",dx:86,dy:38}] },
-  ac_v:   { name:"AC Input", key:"A", cat:"Sources", w:86, h:56, props:{ vp:5, freq:50 }, pins:[{id:"p",label:"~",dx:86,dy:18},{id:"n",label:"GND",dx:86,dy:38}] },
+  ac_v:   { name:"AC Input", key:"A", cat:"Sources", w:86, h:56, props:{ vp:5, freq:1000 }, pins:[{id:"p",label:"~",dx:86,dy:18},{id:"n",label:"GND",dx:86,dy:38}] },
   gnd:    { name:"Ground", key:"G", cat:"Sources", w:56, h:46, props:{}, pins:[{id:"g",label:"GND",dx:28,dy:4}] },
   probe:  { name:"Vo Probe", key:"P", cat:"Input/Out", w:72, h:42, props:{}, pins:[{id:"in",label:"Vo",dx:4,dy:21}] },
   sw:     { name:"Switch", key:"S", cat:"Input/Out", w:82, h:46, props:{ closed:false }, pins:[{id:"a",label:"A",dx:4,dy:23},{id:"b",label:"B",dx:78,dy:23}] },
   led:    { name:"5mm LED", key:"L", cat:"Input/Out", w:76, h:48, props:{ color:"#ef4444" }, pins:[{id:"a",label:"+",dx:4,dy:24},{id:"k",label:"-",dx:72,dy:24}] },
   res:    { name:"Resistor", key:"R", cat:"Passives", w:92, h:40, props:{ r:1000 }, pins:[{id:"a",label:"1",dx:4,dy:20},{id:"b",label:"2",dx:88,dy:20}] },
-  cap:    { name:"Capacitor", key:"C", cat:"Passives", w:80, h:46, props:{ c:10 }, pins:[{id:"a",label:"+",dx:4,dy:23},{id:"b",label:"-",dx:76,dy:23}] },
+  cap:    { name:"Capacitor", key:"C", cat:"Passives", w:80, h:46, props:{ c:1 }, pins:[{id:"a",label:"+",dx:4,dy:23},{id:"b",label:"-",dx:76,dy:23}] },
   diode:  { name:"Diode", key:"D", cat:"Semiconductors", w:86, h:42, props:{ vf:0.7 }, pins:[{id:"a",label:"A",dx:4,dy:21},{id:"k",label:"K",dx:82,dy:21}] },
   zener:  { name:"Zener", key:"Z", cat:"Semiconductors", w:86, h:42, props:{ vz:5.1 }, pins:[{id:"a",label:"A",dx:4,dy:21},{id:"k",label:"K",dx:82,dy:21}] },
   npn:    { name:"NPN BJT", key:"T", cat:"Semiconductors", w:78, h:70, props:{ beta:100 }, pins:[{id:"b",label:"B",dx:4,dy:35},{id:"c",label:"C",dx:62,dy:6},{id:"e",label:"E",dx:62,dy:64}] },
@@ -56,12 +56,12 @@ const COMP_DEFS = {
     {id:"s3",label:"S3",dx:86,dy:4,out:true},{id:"s4",label:"S4",dx:110,dy:4,out:true},{id:"c4",label:"C4",dx:144,dy:4,out:true}
   ]}
 };
-
+ 
 const HOTKEY_MAP = {};
 Object.entries(COMP_DEFS).forEach(([type, def]) => {
   if (def.key) HOTKEY_MAP[def.key.toLowerCase()] = type;
 });
-
+ 
 /* ================= ALL PRESETS ================= */
 // LED colour sets the forward voltage (typical 5 mm LEDs)
 const LED_TYPES = {
@@ -75,7 +75,7 @@ function ledType(color) {
   return Object.values(LED_TYPES).find(t => t.hex === color)
     || (color === "#38bdf8" ? LED_TYPES.blue : LED_TYPES.red);   // older saved boards
 }
-
+ 
 const PRESETS = {
   ohms_law: {
     comps:[{id:"v1",type:"dc_v",x:45,y:130,props:{v:10}},{id:"r1",type:"res",x:205,y:110,props:{r:1000}},{id:"r2",type:"res",x:350,y:180,props:{r:1000}},{id:"vo",type:"probe",x:485,y:130,props:{}},{id:"g1",type:"gnd",x:220,y:295,props:{}}],
@@ -86,56 +86,56 @@ const PRESETS = {
     wires:[{from:"v1.p",to:"r1.a",color:"#f87171"},{from:"v1.p",to:"r3.a",color:"#f87171"},{from:"r1.b",to:"r2.a",color:"#38bdf8"},{from:"r1.b",to:"vo.in",color:"#34d399"},{from:"r3.b",to:"r4.a",color:"#a78bfa"},{from:"r2.b",to:"g1.g",color:"#94a3b8"},{from:"r4.b",to:"g1.g",color:"#94a3b8"},{from:"v1.n",to:"g1.g",color:"#94a3b8"}]
   },
   clip_ser_pos: {
-    comps:[{id:"vi",type:"ac_v",x:40,y:150,props:{vp:5,freq:50}},{id:"d1",type:"diode",x:190,y:110,props:{vf:0.7}},{id:"rl",type:"res",x:340,y:185,props:{r:1000}},{id:"vo",type:"probe",x:485,y:110,props:{}},{id:"g1",type:"gnd",x:220,y:305,props:{}}],
+    comps:[{id:"vi",type:"ac_v",x:40,y:150,props:{vp:5,freq:1000}},{id:"d1",type:"diode",x:190,y:110,props:{vf:0.7}},{id:"rl",type:"res",x:340,y:185,props:{r:1000}},{id:"vo",type:"probe",x:485,y:110,props:{}},{id:"g1",type:"gnd",x:220,y:305,props:{}}],
     wires:[{from:"vi.p",to:"d1.k",color:"#a78bfa"},{from:"d1.a",to:"rl.a",color:"#34d399"},{from:"rl.a",to:"vo.in",color:"#34d399"},{from:"rl.b",to:"g1.g",color:"#94a3b8"},{from:"vi.n",to:"g1.g",color:"#94a3b8"}]
   },
   clip_ser_neg: {
-    comps:[{id:"vi",type:"ac_v",x:40,y:150,props:{vp:5,freq:50}},{id:"d1",type:"diode",x:190,y:110,props:{vf:0.7}},{id:"rl",type:"res",x:340,y:185,props:{r:1000}},{id:"vo",type:"probe",x:485,y:110,props:{}},{id:"g1",type:"gnd",x:220,y:305,props:{}}],
+    comps:[{id:"vi",type:"ac_v",x:40,y:150,props:{vp:5,freq:1000}},{id:"d1",type:"diode",x:190,y:110,props:{vf:0.7}},{id:"rl",type:"res",x:340,y:185,props:{r:1000}},{id:"vo",type:"probe",x:485,y:110,props:{}},{id:"g1",type:"gnd",x:220,y:305,props:{}}],
     wires:[{from:"vi.p",to:"d1.a",color:"#a78bfa"},{from:"d1.k",to:"rl.a",color:"#34d399"},{from:"rl.a",to:"vo.in",color:"#34d399"},{from:"rl.b",to:"g1.g",color:"#94a3b8"},{from:"vi.n",to:"g1.g",color:"#94a3b8"}]
   },
   clip_ser_pos_pbias: {
-    comps:[{id:"vi",type:"ac_v",x:40,y:150,props:{vp:5,freq:50}},{id:"d1",type:"diode",x:185,y:105,props:{vf:0.7}},{id:"rl",type:"res",x:320,y:160,props:{r:1000}},{id:"vb",type:"dc_v",x:320,y:240,props:{v:2}},{id:"vo",type:"probe",x:480,y:105,props:{}},{id:"g1",type:"gnd",x:210,y:335,props:{}}],
+    comps:[{id:"vi",type:"ac_v",x:40,y:150,props:{vp:5,freq:1000}},{id:"d1",type:"diode",x:185,y:105,props:{vf:0.7}},{id:"rl",type:"res",x:320,y:160,props:{r:1000}},{id:"vb",type:"dc_v",x:320,y:240,props:{v:2}},{id:"vo",type:"probe",x:480,y:105,props:{}},{id:"g1",type:"gnd",x:210,y:335,props:{}}],
     wires:[{from:"vi.p",to:"d1.k",color:"#a78bfa"},{from:"d1.a",to:"rl.a",color:"#34d399"},{from:"rl.a",to:"vo.in",color:"#34d399"},{from:"rl.b",to:"vb.p",color:"#f87171"},{from:"vb.n",to:"g1.g",color:"#94a3b8"},{from:"vi.n",to:"g1.g",color:"#94a3b8"}]
   },
   clip_ser_pos_nbias: {
-    comps:[{id:"vi",type:"ac_v",x:40,y:150,props:{vp:5,freq:50}},{id:"d1",type:"diode",x:185,y:105,props:{vf:0.7}},{id:"rl",type:"res",x:320,y:160,props:{r:1000}},{id:"vb",type:"dc_v",x:320,y:240,props:{v:2}},{id:"vo",type:"probe",x:480,y:105,props:{}},{id:"g1",type:"gnd",x:210,y:335,props:{}}],
+    comps:[{id:"vi",type:"ac_v",x:40,y:150,props:{vp:5,freq:1000}},{id:"d1",type:"diode",x:185,y:105,props:{vf:0.7}},{id:"rl",type:"res",x:320,y:160,props:{r:1000}},{id:"vb",type:"dc_v",x:320,y:240,props:{v:2}},{id:"vo",type:"probe",x:480,y:105,props:{}},{id:"g1",type:"gnd",x:210,y:335,props:{}}],
     wires:[{from:"vi.p",to:"d1.k",color:"#a78bfa"},{from:"d1.a",to:"rl.a",color:"#34d399"},{from:"rl.a",to:"vo.in",color:"#34d399"},{from:"rl.b",to:"vb.n",color:"#f87171"},{from:"vb.p",to:"g1.g",color:"#94a3b8"},{from:"vi.n",to:"g1.g",color:"#94a3b8"}]
   },
   clip_ser_neg_pbias: {
-    comps:[{id:"vi",type:"ac_v",x:40,y:150,props:{vp:5,freq:50}},{id:"d1",type:"diode",x:185,y:105,props:{vf:0.7}},{id:"rl",type:"res",x:320,y:160,props:{r:1000}},{id:"vb",type:"dc_v",x:320,y:240,props:{v:2}},{id:"vo",type:"probe",x:480,y:105,props:{}},{id:"g1",type:"gnd",x:210,y:335,props:{}}],
+    comps:[{id:"vi",type:"ac_v",x:40,y:150,props:{vp:5,freq:1000}},{id:"d1",type:"diode",x:185,y:105,props:{vf:0.7}},{id:"rl",type:"res",x:320,y:160,props:{r:1000}},{id:"vb",type:"dc_v",x:320,y:240,props:{v:2}},{id:"vo",type:"probe",x:480,y:105,props:{}},{id:"g1",type:"gnd",x:210,y:335,props:{}}],
     wires:[{from:"vi.p",to:"d1.a",color:"#a78bfa"},{from:"d1.k",to:"rl.a",color:"#34d399"},{from:"rl.a",to:"vo.in",color:"#34d399"},{from:"rl.b",to:"vb.p",color:"#f87171"},{from:"vb.n",to:"g1.g",color:"#94a3b8"},{from:"vi.n",to:"g1.g",color:"#94a3b8"}]
   },
   clip_ser_neg_nbias: {
-    comps:[{id:"vi",type:"ac_v",x:40,y:150,props:{vp:5,freq:50}},{id:"d1",type:"diode",x:185,y:105,props:{vf:0.7}},{id:"rl",type:"res",x:320,y:160,props:{r:1000}},{id:"vb",type:"dc_v",x:320,y:240,props:{v:2}},{id:"vo",type:"probe",x:480,y:105,props:{}},{id:"g1",type:"gnd",x:210,y:335,props:{}}],
+    comps:[{id:"vi",type:"ac_v",x:40,y:150,props:{vp:5,freq:1000}},{id:"d1",type:"diode",x:185,y:105,props:{vf:0.7}},{id:"rl",type:"res",x:320,y:160,props:{r:1000}},{id:"vb",type:"dc_v",x:320,y:240,props:{v:2}},{id:"vo",type:"probe",x:480,y:105,props:{}},{id:"g1",type:"gnd",x:210,y:335,props:{}}],
     wires:[{from:"vi.p",to:"d1.a",color:"#a78bfa"},{from:"d1.k",to:"rl.a",color:"#34d399"},{from:"rl.a",to:"vo.in",color:"#34d399"},{from:"rl.b",to:"vb.n",color:"#f87171"},{from:"vb.p",to:"g1.g",color:"#94a3b8"},{from:"vi.n",to:"g1.g",color:"#94a3b8"}]
   },
   clip_shunt_pos: {
-    comps:[{id:"vi",type:"ac_v",x:40,y:150,props:{vp:5,freq:50}},{id:"rl",type:"res",x:185,y:105,props:{r:1000}},{id:"d1",type:"diode",x:330,y:185,props:{vf:0.7}},{id:"vo",type:"probe",x:480,y:105,props:{}},{id:"g1",type:"gnd",x:220,y:305,props:{}}],
+    comps:[{id:"vi",type:"ac_v",x:40,y:150,props:{vp:5,freq:1000}},{id:"rl",type:"res",x:185,y:105,props:{r:1000}},{id:"d1",type:"diode",x:330,y:185,props:{vf:0.7}},{id:"vo",type:"probe",x:480,y:105,props:{}},{id:"g1",type:"gnd",x:220,y:305,props:{}}],
     wires:[{from:"vi.p",to:"rl.a",color:"#a78bfa"},{from:"rl.b",to:"d1.a",color:"#34d399"},{from:"rl.b",to:"vo.in",color:"#34d399"},{from:"d1.k",to:"g1.g",color:"#94a3b8"},{from:"vi.n",to:"g1.g",color:"#94a3b8"}]
   },
   clip_shunt_neg: {
-    comps:[{id:"vi",type:"ac_v",x:40,y:150,props:{vp:5,freq:50}},{id:"rl",type:"res",x:185,y:105,props:{r:1000}},{id:"d1",type:"diode",x:330,y:185,props:{vf:0.7}},{id:"vo",type:"probe",x:480,y:105,props:{}},{id:"g1",type:"gnd",x:220,y:305,props:{}}],
+    comps:[{id:"vi",type:"ac_v",x:40,y:150,props:{vp:5,freq:1000}},{id:"rl",type:"res",x:185,y:105,props:{r:1000}},{id:"d1",type:"diode",x:330,y:185,props:{vf:0.7}},{id:"vo",type:"probe",x:480,y:105,props:{}},{id:"g1",type:"gnd",x:220,y:305,props:{}}],
     wires:[{from:"vi.p",to:"rl.a",color:"#a78bfa"},{from:"rl.b",to:"d1.k",color:"#34d399"},{from:"rl.b",to:"vo.in",color:"#34d399"},{from:"d1.a",to:"g1.g",color:"#94a3b8"},{from:"vi.n",to:"g1.g",color:"#94a3b8"}]
   },
   clip_shunt_pos_pbias: {
-    comps:[{id:"vi",type:"ac_v",x:40,y:150,props:{vp:5,freq:50}},{id:"rl",type:"res",x:185,y:105,props:{r:1000}},{id:"d1",type:"diode",x:320,y:160,props:{vf:0.7}},{id:"vb",type:"dc_v",x:320,y:240,props:{v:2}},{id:"vo",type:"probe",x:480,y:105,props:{}},{id:"g1",type:"gnd",x:210,y:335,props:{}}],
+    comps:[{id:"vi",type:"ac_v",x:40,y:150,props:{vp:5,freq:1000}},{id:"rl",type:"res",x:185,y:105,props:{r:1000}},{id:"d1",type:"diode",x:320,y:160,props:{vf:0.7}},{id:"vb",type:"dc_v",x:320,y:240,props:{v:2}},{id:"vo",type:"probe",x:480,y:105,props:{}},{id:"g1",type:"gnd",x:210,y:335,props:{}}],
     wires:[{from:"vi.p",to:"rl.a",color:"#a78bfa"},{from:"rl.b",to:"d1.a",color:"#34d399"},{from:"rl.b",to:"vo.in",color:"#34d399"},{from:"d1.k",to:"vb.p",color:"#f87171"},{from:"vb.n",to:"g1.g",color:"#94a3b8"},{from:"vi.n",to:"g1.g",color:"#94a3b8"}]
   },
   clip_shunt_pos_nbias: {
-    comps:[{id:"vi",type:"ac_v",x:40,y:150,props:{vp:5,freq:50}},{id:"rl",type:"res",x:185,y:105,props:{r:1000}},{id:"d1",type:"diode",x:320,y:160,props:{vf:0.7}},{id:"vb",type:"dc_v",x:320,y:240,props:{v:2}},{id:"vo",type:"probe",x:480,y:105,props:{}},{id:"g1",type:"gnd",x:210,y:335,props:{}}],
+    comps:[{id:"vi",type:"ac_v",x:40,y:150,props:{vp:5,freq:1000}},{id:"rl",type:"res",x:185,y:105,props:{r:1000}},{id:"d1",type:"diode",x:320,y:160,props:{vf:0.7}},{id:"vb",type:"dc_v",x:320,y:240,props:{v:2}},{id:"vo",type:"probe",x:480,y:105,props:{}},{id:"g1",type:"gnd",x:210,y:335,props:{}}],
     wires:[{from:"vi.p",to:"rl.a",color:"#a78bfa"},{from:"rl.b",to:"d1.a",color:"#34d399"},{from:"rl.b",to:"vo.in",color:"#34d399"},{from:"d1.k",to:"vb.n",color:"#f87171"},{from:"vb.p",to:"g1.g",color:"#94a3b8"},{from:"vi.n",to:"g1.g",color:"#94a3b8"}]
   },
   clip_shunt_neg_pbias: {
-    comps:[{id:"vi",type:"ac_v",x:40,y:150,props:{vp:5,freq:50}},{id:"rl",type:"res",x:185,y:105,props:{r:1000}},{id:"d1",type:"diode",x:320,y:160,props:{vf:0.7}},{id:"vb",type:"dc_v",x:320,y:240,props:{v:2}},{id:"vo",type:"probe",x:480,y:105,props:{}},{id:"g1",type:"gnd",x:210,y:335,props:{}}],
+    comps:[{id:"vi",type:"ac_v",x:40,y:150,props:{vp:5,freq:1000}},{id:"rl",type:"res",x:185,y:105,props:{r:1000}},{id:"d1",type:"diode",x:320,y:160,props:{vf:0.7}},{id:"vb",type:"dc_v",x:320,y:240,props:{v:2}},{id:"vo",type:"probe",x:480,y:105,props:{}},{id:"g1",type:"gnd",x:210,y:335,props:{}}],
     wires:[{from:"vi.p",to:"rl.a",color:"#a78bfa"},{from:"rl.b",to:"d1.k",color:"#34d399"},{from:"rl.b",to:"vo.in",color:"#34d399"},{from:"d1.a",to:"vb.p",color:"#f87171"},{from:"vb.n",to:"g1.g",color:"#94a3b8"},{from:"vi.n",to:"g1.g",color:"#94a3b8"}]
   },
   clip_shunt_neg_nbias: {
-    comps:[{id:"vi",type:"ac_v",x:40,y:150,props:{vp:5,freq:50}},{id:"rl",type:"res",x:185,y:105,props:{r:1000}},{id:"d1",type:"diode",x:320,y:160,props:{vf:0.7}},{id:"vb",type:"dc_v",x:320,y:240,props:{v:2}},{id:"vo",type:"probe",x:480,y:105,props:{}},{id:"g1",type:"gnd",x:210,y:335,props:{}}],
+    comps:[{id:"vi",type:"ac_v",x:40,y:150,props:{vp:5,freq:1000}},{id:"rl",type:"res",x:185,y:105,props:{r:1000}},{id:"d1",type:"diode",x:320,y:160,props:{vf:0.7}},{id:"vb",type:"dc_v",x:320,y:240,props:{v:2}},{id:"vo",type:"probe",x:480,y:105,props:{}},{id:"g1",type:"gnd",x:210,y:335,props:{}}],
     wires:[{from:"vi.p",to:"rl.a",color:"#a78bfa"},{from:"rl.b",to:"d1.k",color:"#34d399"},{from:"rl.b",to:"vo.in",color:"#34d399"},{from:"d1.a",to:"vb.n",color:"#f87171"},{from:"vb.p",to:"g1.g",color:"#94a3b8"},{from:"vi.n",to:"g1.g",color:"#94a3b8"}]
   },
   clip_dual: {
     comps:[
-      {id:"vi",type:"ac_v",x:30,y:150,props:{vp:5,freq:50}},
+      {id:"vi",type:"ac_v",x:30,y:150,props:{vp:5,freq:1000}},
       {id:"rl",type:"res",x:150,y:95,props:{r:1000}},
       {id:"d1",type:"diode",x:260,y:155,props:{vf:0.7}},
       {id:"vb1",type:"dc_v",x:260,y:235,props:{v:2}},
@@ -153,27 +153,27 @@ const PRESETS = {
     ]
   },
   clamp_pos: {
-    comps:[{id:"vi",type:"ac_v",x:40,y:150,props:{vp:5,freq:50}},{id:"c1",type:"cap",x:185,y:105,props:{c:10}},{id:"d1",type:"diode",x:300,y:185,props:{vf:0.7}},{id:"rl",type:"res",x:410,y:185,props:{r:100000}},{id:"vo",type:"probe",x:520,y:105,props:{}},{id:"g1",type:"gnd",x:280,y:305,props:{}}],
+    comps:[{id:"vi",type:"ac_v",x:40,y:150,props:{vp:5,freq:1000}},{id:"c1",type:"cap",x:185,y:105,props:{c:1}},{id:"d1",type:"diode",x:300,y:185,props:{vf:0.7}},{id:"rl",type:"res",x:410,y:185,props:{r:1000}},{id:"vo",type:"probe",x:520,y:105,props:{}},{id:"g1",type:"gnd",x:280,y:305,props:{}}],
     wires:[{from:"vi.p",to:"c1.a",color:"#a78bfa"},{from:"c1.b",to:"d1.k",color:"#34d399"},{from:"c1.b",to:"rl.a",color:"#34d399"},{from:"c1.b",to:"vo.in",color:"#34d399"},{from:"d1.a",to:"g1.g",color:"#94a3b8"},{from:"rl.b",to:"g1.g",color:"#94a3b8"},{from:"vi.n",to:"g1.g",color:"#94a3b8"}]
   },
   clamp_neg: {
-    comps:[{id:"vi",type:"ac_v",x:40,y:150,props:{vp:5,freq:50}},{id:"c1",type:"cap",x:185,y:105,props:{c:10}},{id:"d1",type:"diode",x:300,y:185,props:{vf:0.7}},{id:"rl",type:"res",x:410,y:185,props:{r:100000}},{id:"vo",type:"probe",x:520,y:105,props:{}},{id:"g1",type:"gnd",x:280,y:305,props:{}}],
+    comps:[{id:"vi",type:"ac_v",x:40,y:150,props:{vp:5,freq:1000}},{id:"c1",type:"cap",x:185,y:105,props:{c:1}},{id:"d1",type:"diode",x:300,y:185,props:{vf:0.7}},{id:"rl",type:"res",x:410,y:185,props:{r:1000}},{id:"vo",type:"probe",x:520,y:105,props:{}},{id:"g1",type:"gnd",x:280,y:305,props:{}}],
     wires:[{from:"vi.p",to:"c1.a",color:"#a78bfa"},{from:"c1.b",to:"d1.a",color:"#34d399"},{from:"c1.b",to:"rl.a",color:"#34d399"},{from:"c1.b",to:"vo.in",color:"#34d399"},{from:"d1.k",to:"g1.g",color:"#94a3b8"},{from:"rl.b",to:"g1.g",color:"#94a3b8"},{from:"vi.n",to:"g1.g",color:"#94a3b8"}]
   },
   clamp_pos_pbias: {
-    comps:[{id:"vi",type:"ac_v",x:35,y:150,props:{vp:5,freq:50}},{id:"c1",type:"cap",x:175,y:105,props:{c:10}},{id:"d1",type:"diode",x:295,y:160,props:{vf:0.7}},{id:"vb",type:"dc_v",x:295,y:240,props:{v:2}},{id:"rl",type:"res",x:420,y:185,props:{r:100000}},{id:"vo",type:"probe",x:530,y:105,props:{}},{id:"g1",type:"gnd",x:260,y:335,props:{}}],
+    comps:[{id:"vi",type:"ac_v",x:35,y:150,props:{vp:5,freq:1000}},{id:"c1",type:"cap",x:175,y:105,props:{c:1}},{id:"d1",type:"diode",x:295,y:160,props:{vf:0.7}},{id:"vb",type:"dc_v",x:295,y:240,props:{v:2}},{id:"rl",type:"res",x:420,y:185,props:{r:1000}},{id:"vo",type:"probe",x:530,y:105,props:{}},{id:"g1",type:"gnd",x:260,y:335,props:{}}],
     wires:[{from:"vi.p",to:"c1.a",color:"#a78bfa"},{from:"c1.b",to:"d1.k",color:"#34d399"},{from:"c1.b",to:"rl.a",color:"#34d399"},{from:"c1.b",to:"vo.in",color:"#34d399"},{from:"d1.a",to:"vb.p",color:"#f87171"},{from:"vb.n",to:"g1.g",color:"#94a3b8"},{from:"rl.b",to:"g1.g",color:"#94a3b8"},{from:"vi.n",to:"g1.g",color:"#94a3b8"}]
   },
   clamp_pos_nbias: {
-    comps:[{id:"vi",type:"ac_v",x:35,y:150,props:{vp:5,freq:50}},{id:"c1",type:"cap",x:175,y:105,props:{c:10}},{id:"d1",type:"diode",x:295,y:160,props:{vf:0.7}},{id:"vb",type:"dc_v",x:295,y:240,props:{v:2}},{id:"rl",type:"res",x:420,y:185,props:{r:100000}},{id:"vo",type:"probe",x:530,y:105,props:{}},{id:"g1",type:"gnd",x:260,y:335,props:{}}],
+    comps:[{id:"vi",type:"ac_v",x:35,y:150,props:{vp:5,freq:1000}},{id:"c1",type:"cap",x:175,y:105,props:{c:1}},{id:"d1",type:"diode",x:295,y:160,props:{vf:0.7}},{id:"vb",type:"dc_v",x:295,y:240,props:{v:2}},{id:"rl",type:"res",x:420,y:185,props:{r:1000}},{id:"vo",type:"probe",x:530,y:105,props:{}},{id:"g1",type:"gnd",x:260,y:335,props:{}}],
     wires:[{from:"vi.p",to:"c1.a",color:"#a78bfa"},{from:"c1.b",to:"d1.k",color:"#34d399"},{from:"c1.b",to:"rl.a",color:"#34d399"},{from:"c1.b",to:"vo.in",color:"#34d399"},{from:"d1.a",to:"vb.n",color:"#f87171"},{from:"vb.p",to:"g1.g",color:"#94a3b8"},{from:"rl.b",to:"g1.g",color:"#94a3b8"},{from:"vi.n",to:"g1.g",color:"#94a3b8"}]
   },
   clamp_neg_pbias: {
-    comps:[{id:"vi",type:"ac_v",x:35,y:150,props:{vp:5,freq:50}},{id:"c1",type:"cap",x:175,y:105,props:{c:10}},{id:"d1",type:"diode",x:295,y:160,props:{vf:0.7}},{id:"vb",type:"dc_v",x:295,y:240,props:{v:2}},{id:"rl",type:"res",x:420,y:185,props:{r:100000}},{id:"vo",type:"probe",x:530,y:105,props:{}},{id:"g1",type:"gnd",x:260,y:335,props:{}}],
+    comps:[{id:"vi",type:"ac_v",x:35,y:150,props:{vp:5,freq:1000}},{id:"c1",type:"cap",x:175,y:105,props:{c:1}},{id:"d1",type:"diode",x:295,y:160,props:{vf:0.7}},{id:"vb",type:"dc_v",x:295,y:240,props:{v:2}},{id:"rl",type:"res",x:420,y:185,props:{r:1000}},{id:"vo",type:"probe",x:530,y:105,props:{}},{id:"g1",type:"gnd",x:260,y:335,props:{}}],
     wires:[{from:"vi.p",to:"c1.a",color:"#a78bfa"},{from:"c1.b",to:"d1.a",color:"#34d399"},{from:"c1.b",to:"rl.a",color:"#34d399"},{from:"c1.b",to:"vo.in",color:"#34d399"},{from:"d1.k",to:"vb.p",color:"#f87171"},{from:"vb.n",to:"g1.g",color:"#94a3b8"},{from:"rl.b",to:"g1.g",color:"#94a3b8"},{from:"vi.n",to:"g1.g",color:"#94a3b8"}]
   },
   clamp_neg_nbias: {
-    comps:[{id:"vi",type:"ac_v",x:35,y:150,props:{vp:5,freq:50}},{id:"c1",type:"cap",x:175,y:105,props:{c:10}},{id:"d1",type:"diode",x:295,y:160,props:{vf:0.7}},{id:"vb",type:"dc_v",x:295,y:240,props:{v:2}},{id:"rl",type:"res",x:420,y:185,props:{r:100000}},{id:"vo",type:"probe",x:530,y:105,props:{}},{id:"g1",type:"gnd",x:260,y:335,props:{}}],
+    comps:[{id:"vi",type:"ac_v",x:35,y:150,props:{vp:5,freq:1000}},{id:"c1",type:"cap",x:175,y:105,props:{c:1}},{id:"d1",type:"diode",x:295,y:160,props:{vf:0.7}},{id:"vb",type:"dc_v",x:295,y:240,props:{v:2}},{id:"rl",type:"res",x:420,y:185,props:{r:1000}},{id:"vo",type:"probe",x:530,y:105,props:{}},{id:"g1",type:"gnd",x:260,y:335,props:{}}],
     wires:[{from:"vi.p",to:"c1.a",color:"#a78bfa"},{from:"c1.b",to:"d1.a",color:"#34d399"},{from:"c1.b",to:"rl.a",color:"#34d399"},{from:"c1.b",to:"vo.in",color:"#34d399"},{from:"d1.k",to:"vb.n",color:"#f87171"},{from:"vb.p",to:"g1.g",color:"#94a3b8"},{from:"rl.b",to:"g1.g",color:"#94a3b8"},{from:"vi.n",to:"g1.g",color:"#94a3b8"}]
   },
   doubler: {
@@ -191,7 +191,7 @@ const PRESETS = {
     comps:[{id:"vi",type:"ac_v",x:25,y:190,props:{vp:5,freq:50}},{id:"g1",type:"gnd",x:40,y:380,props:{}},{id:"c1",type:"cap",x:150,y:90,props:{c:22}},{id:"d1",type:"diode",x:150,y:300,props:{vf:0.7}},{id:"d2",type:"diode",x:270,y:190,props:{vf:0.7}},{id:"c2",type:"cap",x:270,y:380,props:{c:22}},{id:"c3",type:"cap",x:270,y:40,props:{c:22}},{id:"d3",type:"diode",x:390,y:190,props:{vf:0.7}},{id:"d4",type:"diode",x:470,y:280,props:{vf:0.7}},{id:"c4",type:"cap",x:410,y:380,props:{c:22}},{id:"vo",type:"probe",x:580,y:330,props:{}}],
     wires:[{from:"vi.n",to:"g1.g",color:"#94a3b8"},{from:"vi.p",to:"c1.a",color:"#a78bfa"},{from:"c1.b",to:"d1.k",color:"#38bdf8"},{from:"vi.n",to:"d1.a",color:"#94a3b8"},{from:"c1.b",to:"d2.a",color:"#38bdf8"},{from:"c1.b",to:"c3.a",color:"#38bdf8"},{from:"d2.k",to:"c2.a",color:"#fbbf24"},{from:"vi.n",to:"c2.b",color:"#94a3b8"},{from:"d2.k",to:"d3.a",color:"#fbbf24"},{from:"c3.b",to:"d3.k",color:"#34d399"},{from:"d3.k",to:"d4.a",color:"#34d399"},{from:"d2.k",to:"c4.a",color:"#fbbf24"},{from:"d4.k",to:"c4.b",color:"#f472b6"},{from:"d4.k",to:"vo.in",color:"#f472b6"}]
   },
-
+ 
   regulator_7805: {
     comps:[{id:"v1",type:"dc_v",x:40,y:130,props:{v:9}},{id:"reg1",type:"reg78xx",x:190,y:120,props:{model:"7805"}},{id:"r1",type:"res",x:350,y:115,props:{r:330}},{id:"led1",type:"led",x:470,y:112,props:{color:"#22c55e"}},{id:"vo",type:"probe",x:470,y:185,props:{}},{id:"g1",type:"gnd",x:260,y:270,props:{}}],
     wires:[{from:"v1.p",to:"reg1.in",color:"#f87171"},{from:"reg1.out",to:"r1.a",color:"#34d399"},{from:"reg1.out",to:"vo.in",color:"#34d399"},{from:"r1.b",to:"led1.a",color:"#38bdf8"},{from:"led1.k",to:"g1.g",color:"#94a3b8"},{from:"reg1.gnd",to:"g1.g",color:"#94a3b8"},{from:"v1.n",to:"g1.g",color:"#94a3b8"}]
@@ -268,3 +268,4 @@ const PRESETS = {
     wires:[{from:"v1.p",to:"ic1.vcc",color:"#f87171"},{from:"v1.p",to:"swA.a",color:"#f87171"},{from:"v1.p",to:"swB.a",color:"#f87171"},{from:"ic1.gnd",to:"g1.g",color:"#94a3b8"},{from:"v1.n",to:"g1.g",color:"#94a3b8"},{from:"swA.b",to:"ic1.a1",color:"#fbbf24"},{from:"swB.b",to:"ic1.b1",color:"#fbbf24"},{from:"ic1.s2",to:"r1.a",color:"#38bdf8"},{from:"r1.b",to:"led1.a",color:"#38bdf8"},{from:"led1.k",to:"g1.g",color:"#94a3b8"}]
   }
 };
+ 

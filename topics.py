@@ -1,5 +1,5 @@
 """Course content: topics, variants, step-by-step guides and quizzes."""
-
+ 
 TOPICS = [
     # --- ANALOG ELECTRONICS (9 TOPICS) ---
     {
@@ -51,7 +51,8 @@ TOPICS = [
         "steps": [
             "Choose any of the 13 Series, Shunt, Biased, or Dual Clipper circuits from the preset dropdown.",
             "Choose ✏️ Build it yourself and press [A] (AC Source), [D] (Diode), [R] (Resistor), [V] (Bias VB), [P] (Vo Probe), and [G] (GND) to build it yourself!",
-            "Select any diode and press [F] to flip its Anode/Cathode direction and watch the waveform invert.",
+            "Click the diode and press Ctrl+Shift+R (or ⇄ Reverse polarity) to turn it round: the clipped half moves to the other side. Ctrl+R rotates any part 90°.",
+            "The lab values are used: Vi = 5 V peak at 1000 Hz, R = 1 kΩ, C = 1 µF. Change any value in the panel on the right.",
         ],
         "formula": "Biased Shunt Clipper Threshold: Vout(clip) = ±(VB + 0.7 V)",
         "variants": [
@@ -87,6 +88,8 @@ TOPICS = [
         "steps": [
             "Pick any of the 6 Clamper circuits (Positive, Negative, or Biased) from the dropdown.",
             "In ✏️ Build it yourself, press [A] (AC Input), [C] (Capacitor), [D] (Diode), [V] (Bias VB), [R] (RL), [P] (Vo Probe), and [G] (GND).",
+            "The presets use the lab values: 1000 Hz, C = 1 µF, RL = 1 kΩ. Then RC = 1 ms equals one period, so the capacitor loses some charge each cycle and the top of the wave tilts, exactly as on the lab CRO.",
+            "Change RL to 100 kΩ (RC = 100 ms ≫ T) and the waveform becomes the ideal flat clamp from 0 to 2Vm.",
         ],
         "formula": "Positive Clamper: Vo(t) = Vi(t) + (Vm - 0.7 V)   |   Negative Clamper: Vo(t) = Vi(t) - (Vm - 0.7 V)",
         "variants": [
@@ -203,7 +206,7 @@ TOPICS = [
              "exp": "In saturation, VCE(sat) drops to roughly 0.1 V–0.2 V."},
         ],
     },
-
+ 
     # --- DIGITAL ELECTRONICS (10 TOPICS) ---
     {
         "id": "gates-switches",
@@ -438,15 +441,17 @@ TOPICS = [
         "summary": "Add a parity bit to a 4-bit message so single-bit errors can be detected, then check the received word, all with XOR gates.",
         "analogy": "Imagine agreeing that every message always contains an even number of 1s. If one bit flips on the way, the count becomes odd and the receiver knows something went wrong.",
         "steps": [
-            "Open the Logic Circuit Simulator and choose Even Parity Generator. P = 1 whenever the message ABCD has an odd number of 1s, so the 5-bit word becomes even.",
-            "Switch to the odd parity generator: the same XOR tree with the final stage inverted.",
-            "Choose Even Parity Checker. Enter a message plus its correct P: CP = 0. Now flip any one bit: CP = 1 signals an error.",
-            "Flip two bits and notice CP goes back to 0: simple parity cannot detect an even number of errors.",
+            "Open the Logic Circuit Simulator and choose Even Parity Generator (3-bit). P = 1 whenever ABC has an odd number of 1s, so the 4-bit word A B C P is always even.",
+            "Open \"Why it works\": the K-map of P is a checkerboard, so nothing groups. Factoring out A' and A turns it into A ⊕ (B ⊕ C): two XOR gates.",
+            "Switch to the Odd Parity Generator (3-bit): the same XOR chain followed by a NOT gate.",
+            "Choose Even Parity Checker (3 bits + P). Enter a message with its correct P: PC = 0. Flip any one bit: PC = 1 signals an error.",
+            "Flip two bits and notice PC goes back to 0: one parity bit detects only an odd number of errors and can never correct them.",
+            "The 4-bit message versions (5-bit words) work the same way with one more XOR gate.",
             "On the 📘 Ready-made circuit, one 7486 builds the even parity generator from three of its four XOR gates.",
         ],
-        "formula": "Even parity: P = A ⊕ B ⊕ C ⊕ D   |   Odd parity: P = (A ⊕ B ⊕ C ⊕ D)'   |   Even checker: CP = A ⊕ B ⊕ C ⊕ D ⊕ P (CP = 1 means error)",
+        "formula": "3-bit even: P = A ⊕ B ⊕ C   |   3-bit odd: P = (A ⊕ B ⊕ C)'   |   Even checker: Pc = A ⊕ B ⊕ C ⊕ P (Pc = 1 means error)   |   Odd checker: Pc = (A ⊕ B ⊕ C ⊕ P)'",
         "variants": [{"id": "dig_parity_gen", "label": "4-Bit Even Parity Generator (7486)"}],
-        "logicsim": ["pg_even", "pg_odd", "pc_even", "pc_odd"],
+        "logicsim": ["pg3_even", "pg3_odd", "pc4_even", "pc4_odd", "pg_even", "pg_odd", "pc_even", "pc_odd"],
         "quiz": [
             {"q": "The message 1011 is sent with even parity. What is the parity bit P?",
              "options": ["0", "1"], "ans": 1,
@@ -457,51 +462,86 @@ TOPICS = [
             {"q": "Why can't a single parity bit detect two flipped bits?",
              "options": ["Two flips keep the number of 1s even (or odd)", "XOR gates are too slow", "The parity bit is lost", "It can detect them"], "ans": 0,
              "exp": "Each flip changes the count of 1s by one, so two flips restore the original parity."},
+            {"q": "Why can't the K-map of a parity generator be simplified by grouping?",
+             "options": ["Its 1s form a checkerboard, so no two 1s are adjacent", "It has too many variables", "Parity uses don't cares", "It is already in POS form"], "ans": 0,
+             "exp": "Neighbouring cells differ in one bit, which changes the parity, so every 1 is surrounded by 0s. That checkerboard pattern means the function is an XOR."},
+            {"q": "For a 3-bit message 110 sent with odd parity, the parity bit P is:",
+             "options": ["0", "1", "It depends on the checker", "2"], "ans": 1,
+             "exp": "110 has two 1s (even). To make the total odd, P = 1."},
         ],
     },
     {
         "id": "bit4-cla-comp-mult",
         "track": "digital",
         "title": "4-Bit Adder, Subtractor, CLA, Comparator & Multiplier",
-        "summary": "Scale up to 4-bit arithmetic using the 7483 4-Bit Binary Adder IC and Carry Look-Ahead logic.",
-        "analogy": "Carry Look-Ahead predicts carries ahead of time instead of waiting for ripples to cascade down 4 stages.",
+        "summary": "Parallel (ripple-carry) adders and subtractors, why they are slow, how Carry Look-Ahead fixes it, and the comparator, multiplier, incrementer and decrementer built from the same blocks.",
+        "analogy": "A ripple-carry adder is like a queue of people passing a note: the last person waits for everyone before them. Carry Look-Ahead lets every column work out its carry at the same time from the inputs.",
         "steps": [
-            "Open the Logic Circuit Simulator and choose the 2-bit Ripple-Carry Adder. Trace it: the carry C1 must ripple into the second stage before S1 and C2 are ready.",
-            "Choose the 2-bit Carry Look-Ahead Adder and trace it. C2 is computed from the P and G signals at the same level as C1: no rippling.",
-            "Try the 1-bit and 2-bit magnitude comparators: exactly one of A > B, A = B, A < B is 1 on every row.",
-            "Try the 2×2 multiplier: four AND gates make the partial products and two half adders add them. 11 × 11 = 1001.",
-            "On the 📘 Ready-made circuit, the 7483 4-bit adder has Pin 5 = VCC (+5 V) and Pin 12 = GND. Feed bits into A1/B1 and watch the sum LED.",
+            "Parallel adder: n full adders in a chain; the carry out of each stage is the carry in of the next. A 4-bit adder takes A3A2A1A0 + B3B2B1B0 + C0 and gives S3S2S1S0 and C4.",
+            "Ripple delay: each full adder needs 2 gate delays for its carry, so C4 is ready after 4 × 2Tp = 8Tp. For n bits the delay grows as 2n·Tp.",
+            "4-bit subtractor: A − B = A + B' + 1 (2's complement). Invert every B bit and make C0 = 1. C4 = 1 means A ≥ B (no borrow).",
+            "Carry Look-Ahead: Gi = AiBi (generate), Pi = Ai ⊕ Bi (propagate), Ci+1 = Gi + PiCi. Expanding gives C1 = G0 + P0C0, C2 = G1 + P1G0 + P1P0C0, C3 = G2 + P2G1 + P2P1G0 + P2P1P0C0, C4 = G3 + P3G2 + P3P2G1 + P3P2P1G0 + P3P2P1P0C0: every carry in 2 gate levels.",
+            "Open the Logic Circuit Simulator: trace the 2-bit ripple adder and the 2-bit CLA, and see C2 of the CLA arrive at the same level as C1.",
+            "Comparators: equality bit Ei = (Ai ⊕ Bi)'. A = B when all Ei = 1; A > B is decided by the highest bit that differs (A3B3' + E3A2B2' + E3E2A1B1' + E3E2E1A0B0'). Try the 1-bit and 2-bit comparators.",
+            "2 × 2 multiplier: AND gates make the partial products A0B0, A1B0, A0B1, A1B1, and half adders add the middle columns. 11 × 11 = 1001.",
+            "Incrementer: a chain of half adders with 1 added at the LSB. Decrementer: add 1111 (−1 in 2's complement).",
+            "74LS83 (7483) on the 📘 Ready-made circuit: pin 5 = VCC (+5 V), pin 12 = GND, C0 on pin 13, C4 on pin 14.",
         ],
-        "formula": "Pi = Ai ⊕ Bi   |   Gi = Ai · Bi   |   Ci+1 = Gi + Pi·Ci",
+        "formula": "Ripple delay = 2n·Tp   |   Pi = Ai ⊕ Bi, Gi = Ai·Bi, Ci+1 = Gi + Pi·Ci   |   A − B = A + B' + 1   |   Ei = (Ai ⊕ Bi)'",
         "variants": [{"id": "dig_7483", "label": "7483 4-Bit Binary Adder IC"}],
         "logicsim": ["rca2", "cla2", "cmp1", "cmp2", "mul2"],
         "quiz": [
             {"q": "In a 4-bit Carry Look-Ahead adder, when is a carry generated regardless of Cin?",
              "options": ["When Ai = 0 and Bi = 0", "When Ai = 1 and Bi = 1 (Gi = Ai·Bi)", "When Ai ≠ Bi", "Never"], "ans": 1,
              "exp": "When both Ai and Bi are 1, Gi = Ai·Bi = 1 generates a carry immediately."},
+            {"q": "Each full adder's carry takes 2 gate delays (Tp). How long does a 4-bit ripple-carry adder take to give C4?",
+             "options": ["2Tp", "4Tp", "8Tp", "16Tp"], "ans": 2,
+             "exp": "The carry ripples through 4 stages of 2Tp each: 4 × 2Tp = 8Tp."},
+            {"q": "To make a 4-bit adder subtract (A − B), you:",
+             "options": ["Invert A and set C0 = 0", "Invert every B bit and set C0 = 1", "Swap A and B", "Set C0 = 1 only"], "ans": 1,
+             "exp": "A − B = A + (2's complement of B) = A + B' + 1. The +1 enters as the carry in C0."},
+            {"q": "In a magnitude comparator, the equality bit Ei for one bit position is:",
+             "options": ["Ai · Bi", "Ai + Bi", "(Ai ⊕ Bi)'", "Ai ⊕ Bi"], "ans": 2,
+             "exp": "Ei is the XNOR of Ai and Bi: 1 when both bits are the same."},
+            {"q": "In a 2 × 2 binary multiplier, the partial products are made with:",
+             "options": ["XOR gates", "AND gates", "OR gates", "NOT gates"], "ans": 1,
+             "exp": "Multiplying single bits is AND: 1 × 1 = 1, anything × 0 = 0."},
         ],
     },
     {
         "id": "bcd-adder",
         "track": "digital",
         "title": "Adder/Subtractor & BCD Adder",
-        "summary": "Add decimal digits (0–9) in Binary-Coded Decimal and automatically add +6 (0110) whenever sum > 9.",
-        "analogy": "Decimal digits wrap around at 10 instead of 16, so adding 6 skips the 6 invalid codes (1010–1111).",
+        "summary": "One 4-bit circuit that both adds and subtracts using a mode input M, and the BCD adder that adds decimal digits 0–9, adding 6 (0110) whenever a sum goes past 9.",
+        "analogy": "Decimal digits wrap around at 10 instead of 16, so adding 6 skips the 6 codes (1010–1111) that BCD never uses and pushes the extra 10 out as a decimal carry.",
         "steps": [
-            "Open the Logic Circuit Simulator and choose the 1-bit Adder/Subtractor. With M = 0 it adds; with M = 1 the XOR inverts B and M enters as the carry, giving A − B.",
-            "Choose the BCD correction logic. Set C4 S3 S2 S1 to a binary sum (for example 1100 = 12) and see K = 1: the sum needs +6.",
-            "Add two 4-bit BCD digits using a 7483 4-Bit Adder.",
-            "Detect invalid BCD results (> 9) using K = C4 + S3·S2 + S3·S1 and add +0110 (6).",
+            "Adder/subtractor: each B bit passes through an XOR with the mode input M, and M is also the carry in C0. M = 0: B ⊕ 0 = B and C0 = 0, so it adds A + B. M = 1: B ⊕ 1 = B' and C0 = 1, so it computes A + B' + 1 = A − B.",
+            "Open the Logic Circuit Simulator and choose the 1-bit Adder/Subtractor: flip M and watch the same gates switch between adding and subtracting.",
+            "BCD (8421) code: each decimal digit 0–9 is written as 4 bits, for example 25 = 0010 0101. The codes 1010 to 1111 are invalid in BCD.",
+            "BCD addition: add the digits in binary. If the 4-bit sum is 9 or less and there is no carry, it is correct. If the sum is more than 9 or a carry C4 is produced, add 0110 (6) and pass a carry to the next digit.",
+            "Example from the notes: 7989 + 7989 = 15978. Each digit that goes past 9 (9 + 9 = 18 = 1 0010, 8 + 8 + 1 = 17, …) gets +0110, and the carry moves left.",
+            "The correction is detected by K = C4 + S3·S2 + S3·S1. Choose the BCD correction logic, set C4 S3 S2 S1 to 1100 (12) and see K = 1.",
+            "A one-digit BCD adder uses two 7483s: the first adds the digits, and the second adds 0 K K 0 (that is 0110 when K = 1) to correct the sum. K is the carry to the next digit.",
         ],
-        "formula": "Correction Flag K = C4 + S3·S2 + S3·S1   (Add +0110 when K = 1)",
+        "formula": "M = 0: A + B   |   M = 1: A + B' + 1 = A − B   |   BCD correction K = C4 + S3·S2 + S3·S1 (add 0110 when K = 1)",
         "variants": [{"id": "dig_7483", "label": "7483 BCD Adder Stage"}],
         "logicsim": ["addsub1", "bcd_corr", "fa_ha"],
         "quiz": [
             {"q": "In a BCD adder, what correction value is added when the binary sum exceeds 9?",
              "options": ["0010 (2)", "0100 (4)", "0110 (6)", "1000 (8)"], "ans": 2,
              "exp": "Adding 6 (0110) skips the 6 unused 4-bit states (10–15) and generates a decimal carry."},
+            {"q": "In the 4-bit adder/subtractor, what does M = 1 do?",
+             "options": ["Adds A + B", "Inverts B and sets C0 = 1, so it computes A − B", "Inverts A", "Clears the sum"], "ans": 1,
+             "exp": "The XOR gates give B ⊕ 1 = B', and M = 1 is fed in as C0, giving A + B' + 1 = A − B."},
+            {"q": "Which of these is NOT a valid BCD code?",
+             "options": ["0111", "1001", "1010", "0000"], "ans": 2,
+             "exp": "BCD only uses 0000 to 1001 (0 to 9). 1010 (10) to 1111 (15) are invalid."},
+            {"q": "Adding BCD digits 8 + 7 gives binary 1111. What is the corrected BCD result?",
+             "options": ["0001 0101 (15)", "1111", "0001 1111", "0000 1111"], "ans": 0,
+             "exp": "1111 > 9, so add 0110: 1111 + 0110 = 1 0101. The carry is the tens digit 1 and 0101 is 5: 15."},
         ],
     },
 ]
-
+ 
 TOPIC_BY_ID = {t["id"]: t for t in TOPICS}
+ 

@@ -802,9 +802,13 @@
             <div id="llInputs" class="sl-switches"></div>
             <p class="km-hint" style="text-align:center">Click an input (or a truth-table row). <span class="ll-key hi">green = 1 (HIGH)</span> <span class="ll-key lo">grey = 0 (LOW)</span> <span class="ll-key unk">dashed = not reached yet</span></p>
           </div>
-          <div class="box ll-trace">
+          <div class="box">
+            <div class="sl-head">K-maps of the outputs</div>
+            <div id="llKmaps" class="ll-kmaps"></div>
+          </div>
+          <details class="box ll-trace" id="llTraceBox"${lab.traceOpen ? " open" : ""}>
+            <summary class="sl-head ll-sum">How the inputs travel through the gates <small>(click to ${lab.traceOpen ? "hide" : "show"} the step-by-step trace)</small></summary>
             <div class="tr-head">
-              <div class="sl-head" style="margin:0">How the inputs travel through the gates</div>
               <div class="tb-group">
                 <button id="llTrPlay" class="btn primary" type="button"></button>
                 <button id="llTrPrev" class="btn" type="button" title="Previous level">◀</button>
@@ -814,14 +818,10 @@
               </div>
             </div>
             <div id="llTrace"></div>
-          </div>
+          </details>
           <div class="box" id="llDeriveBox">
             <div class="sl-head">Why it works: the algebra, step by step</div>
             <div id="llDerive"></div>
-          </div>
-          <div class="box">
-            <div class="sl-head">K-maps of the outputs</div>
-            <div id="llKmaps" class="ll-kmaps"></div>
           </div>
         </div>
         <div class="sl-side">
@@ -929,6 +929,12 @@
 
   function mount() {
     if (!el("llDiagram")) return;
+    const tb = el("llTraceBox");
+    tb.ontoggle = () => {   // remember open/closed while the page is open; stop the trace when hidden
+      lab.traceOpen = tb.open;
+      tb.querySelector("small").textContent = `(click to ${tb.open ? "hide" : "show"} the step-by-step trace)`;
+      if (!tb.open && lab.tracing) { setTracing(false); update(); }
+    };
     el("llCircuit").onchange = e => {
       lab.id = e.target.value; lab.bits = current().inputs.map(() => 0);
       lab.upto = Infinity; setTracing(false); update();

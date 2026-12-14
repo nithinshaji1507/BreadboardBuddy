@@ -202,3 +202,10 @@ canvas#scopeCanvas{width:100%;height:200px;display:block}
 .chip{border:1px solid var(--line);background:var(--sub-bg);color:var(--accent);border-radius:999px;padding:3px 9px;font-size:11px;font-weight:700}
 .chat-form{display:flex;gap:6px;padding:9px 10px;background:var(--card);border-top:1px solid var(--line)}
 .chat-form input{flex:1;border:1px solid var(--line);background:var(--sub-bg);color:var(--fg);border-radius:8px;padding:7px 10px;outline:none;font-size:13px}
+/* logic lab: collapsible signal trace */
+.ll-trace > summary.ll-sum { cursor: pointer; list-style: none; margin: 0; }
+.ll-trace > summary.ll-sum::-webkit-details-marker { display: none; }
+.ll-trace > summary.ll-sum::before { content: "▸ "; display: inline-block; transition: transform .15s; }
+.ll-trace[open] > summary.ll-sum::before { transform: rotate(90deg); }
+.ll-trace > summary.ll-sum small { font-weight: 500; opacity: .7; margin-left: 6px; }
+.ll-trace[open] > summary.ll-sum { margin-bottom: 10px; }

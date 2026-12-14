@@ -272,7 +272,7 @@ function loadPresetInto(targetMode, presetKey) {
 }
  
 /* Props for a newly placed part: the part's defaults, overridden by the current topic's
-   part_defaults (topics.py). The multiplier topic gives 50 Hz, 22 µF, ideal diodes and a 47 kΩ load,
+   part_defaults (topics.py). The multiplier topic gives ideal diodes and a 47 kΩ load (with the usual 1000 Hz and 1 µF),
    so a circuit built by hand behaves like the presets. */
 function partDefaults(type) {
   const topic = state.topics.find(t => t.id === state.topicId);

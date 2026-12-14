@@ -537,8 +537,8 @@ function renderInspector() {
       <input type="range" min="0" max="6" step="0.01" value="${pos}" oninput="slideResistor('${c.id}',this.value)" aria-label="Drag to change the resistance" style="width:100%;margin-top:6px">
       <small style="display:flex;justify-content:space-between;color:var(--mut)"><span>1 Ω</span><span>drag to sweep</span><span>1 MΩ</span></small></div>`;
   }
-  if (c.type === "cap") fields += `<div class="insp-field"><label>Capacitance C (µF)</label><input type="number" step="1" min="0.01" value="${c.props.c}" onchange="updateProp('${c.id}','c',+this.value)"></div>`;
-  if (c.type === "ind") fields += `<div class="insp-field"><label>Inductance L (mH)</label><input type="number" step="0.1" min="0.001" value="${c.props.l}" onchange="updateProp('${c.id}','l',+this.value)"></div>`;
+  if (c.type === "cap") fields += `<div class="insp-field"><label>Capacitance C (µF)</label><input type="number" step="any" min="0.001" value="${c.props.c}" onchange="updateProp('${c.id}','c',+this.value)"></div>`;
+  if (c.type === "ind") fields += `<div class="insp-field"><label>Inductance L (mH)</label><input type="number" step="any" min="0.001" value="${c.props.l}" onchange="updateProp('${c.id}','l',+this.value)"></div>`;
   if (c.type === "diode") {
     fields += `<div class="insp-field"><label>Forward Voltage Drop Vf (V)</label><input type="number" step="0.1" value="${c.props.vf}" onchange="updateProp('${c.id}','vf',+this.value)"></div>`;
   }

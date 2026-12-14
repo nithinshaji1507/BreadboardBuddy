@@ -322,10 +322,34 @@
               note: "fc = R / (2πL). XL = 2πfL grows with frequency, so L blocks high frequencies." },
     rl_hpf: { src: AC("vi"), seq: [{ series: R("r1", "R") }, { branches: [[{ k: "ind", id: "l1", name: "L" }]] }],
               note: "fc = R / (2πL). At low frequencies L is almost a short, pulling Vo to ground." },
+    rlc_ser_bp: { src: AC("vi"), seq: [{ series: { k: "ind", id: "l1", name: "L" } }, { series: { k: "cap", id: "c1", name: "C" } },
+                  { branches: [[R("r1", "R")]] }],
+                  note: "At f0 = 1/(2π√LC) XL = XC cancel, so all of Vi reaches R. BW = R/(2πL), Q = (1/R)√(L/C)." },
+    rlc_ser_bs: { src: AC("vi"), seq: [{ series: R("r1", "R") }, { branches: [[{ k: "ind", id: "l1", name: "L" }, { k: "cap", id: "c1", name: "C" }]] }],
+                  note: "At f0 the series LC branch is almost a short, pulling Vo to 0. BW = R/(2πL), Q = (1/R)√(L/C)." },
+    rlc_par_bp: { src: AC("vi"), seq: [{ series: R("r1", "R") }, { branches: [[{ k: "ind", id: "l1", name: "L" }], [{ k: "cap", id: "c1", name: "C" }]] }],
+                  note: "At f0 the L ∥ C tank has very high impedance, so Vo ≈ Vi. BW = 1/(2πRC), Q = R√(C/L)." },
   };
  
   /* ---------- hand-placed diagrams ---------- */
   const CUSTOM = {
+    // parallel RLC band-stop: the L ∥ C tank sits in the signal path, R is across the output
+    rlc_par_bs(d) {
+      const sx = 95, top = 124, bot = 262, a = 170, b = 330, m = 36, rx = 450, outX = 585;
+      d.ac([sx, top], [sx, bot], AC("vi").lines);
+      d.gnd([sx, bot]);
+      d.wire([sx, top], [a, top]);
+      d.dot([a, top]); d.dot([b, top]);
+      d.wire([a, top - m], [a, top + m]); d.wire([b, top - m], [b, top + m]);
+      drawPart(d, { k: "ind", id: "l1", name: "L" }, [a, top - m], [b, top - m]);
+      drawPart(d, { k: "cap", id: "c1", name: "C", side: -1 }, [a, top + m], [b, top + m]);
+      d.wire([b, top], [outX, top]);
+      d.dot([rx, top]); d.dot([rx, bot]);
+      drawPart(d, R("r1", "R"), [rx, top], [rx, bot]);
+      d.wire([sx, bot], [outX, bot]);
+      d.outPort(outX, top, bot);
+      return { note: "At f0 the L ∥ C tank has very high impedance and blocks the signal, so Vo ≈ 0. BW = 1/(2πRC), Q = R√(C/L).", h: 330 };
+    },
     wheatstone(d) { return bridge(d, 0); },
     wheatstone_led(d) { return bridge(d, 1); },
     wheatstone_2led(d) { return bridge(d, 2); },

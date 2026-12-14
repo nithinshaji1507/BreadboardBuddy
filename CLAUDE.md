@@ -25,13 +25,17 @@ Interactive electronics teaching website for first-year engineering students
 - static/style.css + static/theme-pro.css: styling (purple "Twilight" dark theme)
 
 ## Conventions
-- Lab values for clippers/clampers: 1000 Hz, R = 1 kΩ, C = 1 µF, Vi = 5 V peak.
+- Every AC circuit (presets and new AC sources) runs at 1000 Hz, Vi = 5 V peak.
+- Lab values for clippers/clampers: R = 1 kΩ, C = 1 µF. RC filter presets use C = 0.159 µF so fc ≈ 1 kHz.
+- RLC band-pass/band-stop presets: L = 25.33 mH, C = 1 µF (f0 = 1000 Hz); series R = 50 Ω, parallel R = 500 Ω
+  (Q ≈ 3, BW ≈ 315 Hz). Formulas follow the class notes: series BW = R/(2πL), Q = (1/R)√(L/C);
+  parallel BW = 1/(2πRC), Q = R√(C/L); f0 = √(f1·f2).
 - Exception: clamper presets use RL = 100 kΩ (RC ≫ T) so freshers see the ideal flat clamp;
   the topic steps tell students to set RL = 1 kΩ to see the tilted lab-CRO waveform.
-- Voltage-multiplier presets: ideal diodes (Vf = 0 V, allowed by engine.js), 22 µF, 50 Hz and a real load
+- Voltage-multiplier presets: ideal diodes (Vf = 0 V, allowed by engine.js), C = 1 µF and a real load
   (RL 10k / 47k / 56k), so Vo sits near n·Vm (≈ 9 / 14 / 18 V) and still shows a visible ripple.
 - Topics can set "part_defaults" (topics.py) so parts placed in "Build it yourself" match the presets
-  (multipliers: 50 Hz, 22 µF, Vf 0, RL 47 kΩ; clampers: RL 100 kΩ).
+  (multipliers: Vf 0, RL 47 kΩ; clampers: RL 100 kΩ).
 - Ctrl+R rotates the selected part 90°; Ctrl+Shift+R reverses polarity (diode, LED, zener, cap, battery).
 - De Morgan naming: 1st theorem (X+Y)' = X'Y', 2nd theorem (XY)' = X'+Y'.
 - Derivations follow the ALL ABOUT ELECTRONICS videos (half/full adder, subtractors, parity).

@@ -365,7 +365,7 @@
     el("kmView").querySelectorAll("button").forEach(b => b.classList.toggle("active", b.dataset.v === lab.view));
     el("kmTermsLbl").textContent = lab.form === "min" ? "Minterms Σm( ): cells where F = 1" : "Maxterms ΠM( ): cells where F = 0";
     el("kmErr").hidden = !lab.err;
-    el("kmErr").textContent = lab.err ? "⚠️ " + lab.err : "";
+    el("kmErr").textContent = lab.err ? "" + lab.err : "";
 
     const r = solved(), side = r[lab.view], sop = lab.view === "sop";
     const colors = GROUP_COLORS;

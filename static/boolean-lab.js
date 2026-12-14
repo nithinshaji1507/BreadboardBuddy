@@ -487,7 +487,7 @@
       el("blErr").hidden = true;
     } catch (e) {
       el("blErr").hidden = false;
-      el("blErr").textContent = "⚠️ " + e.message;
+      el("blErr").textContent = "" + e.message;
       return;
     }
     const { ast, names, conv, given } = model;

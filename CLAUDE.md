@@ -27,7 +27,10 @@ Interactive electronics teaching website for first-year engineering students
 - static/boolean-lab.js: Boolean converter (De Morgan steps, NAND/NOR-only, SOP<->POS)
 - static/kmap.js, static/switch-logic.js: K-map lab and switch logic simulator
 - static/app.js: app state, navigation, keyboard shortcuts, tutor chat UI
-- static/style.css + static/theme-pro.css: styling (purple "Twilight" dark theme)
+- static/style.css + static/theme-pro.css + static/theme-lab.css (loaded last): styling. "Precision lab instrument"
+  look: dark #0B0D10 / light #F7F7F5, one amber accent for actions (#F5A524 dark, #9E5C00 light for AA contrast),
+  Space Grotesk / Inter / JetBrains Mono, 1.5px stroke SVG icons (ICON in app.js), no emoji, gradients or shadows,
+  custom amber cursor (pointer: fine only). Scope signals: Vi #F5A524, Vo #4CC9F0.
 
 ## Conventions
 - Every AC circuit (presets and new AC sources) runs at 1000 Hz, Vi = 5 V peak.

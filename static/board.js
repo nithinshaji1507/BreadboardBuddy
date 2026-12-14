@@ -128,7 +128,7 @@ function renderComponentArt(c, def, sim, stroke, sw, isDark) {
           ${st.on && !st.burnt ? `<circle cx="38" cy="24" r="22" fill="${c.props.color}" opacity="0.32"/>` : ""}
           <circle cx="38" cy="24" r="14" fill="${glow}" stroke="${stroke}" stroke-width="${sw}"/>
           <circle cx="33" cy="19" r="3.5" fill="#fff" opacity="0.65"/>
-          ${st.burnt ? `<text x="38" y="29" text-anchor="middle" font-size="14">💥</text>` : ""}`;
+          ${st.burnt ? `<text x="38" y="29" text-anchor="middle" font-size="15" font-weight="700" fill="#EF4444">✕</text>` : ""}`;
   } else if (c.type === "dc_v") {
     g += `<rect width="${def.w}" height="${def.h}" rx="7" fill="#172a46" stroke="${stroke}" stroke-width="${sw}"/>
           <rect x="0" y="0" width="24" height="${def.h}" rx="7" fill="#d97706"/>
@@ -226,7 +226,7 @@ function filterPalette(query) {
 }
  
 function renderWorkbenchHtml(topic) {
-  const palHtml = `<input id="palSearch" class="pal-search" type="search" placeholder="🔍 Search parts: IC, transistor, 7805…"
+  const palHtml = `<input id="palSearch" class="pal-search" type="search" placeholder="Search parts: IC, transistor, 7805…"
       value="${escapeHtml(state.palQuery || "")}" oninput="filterPalette(this.value)" aria-label="Search components">
     <div id="palList">${paletteHtml(state.palQuery)}</div>`;
  
@@ -247,15 +247,15 @@ function renderWorkbenchHtml(topic) {
             <div class="tb-group">
               ${state.boardMode === "reference"
                 ? `${variantDropdown} <button class="btn" onclick="loadPresetInto('reference','${state.variantId}');renderWorkspace()">↺ Reset</button>
-                   <button class="btn view-toggle" onclick="toggleRefView()">${showDiagram() ? "🔌 Breadboard" : "📐 Circuit diagram"}</button>`
+                   <button class="btn view-toggle" onclick="toggleRefView()">${showDiagram() ? "Breadboard" : "Circuit diagram"}</button>`
                 : `<button class="btn primary" onclick="initBlankSandbox();runCircuitSolver();renderInspector()">↺ Reset Starter Tray</button>
-                   <button class="btn" onclick="copyRefToSandbox()">📋 Copy the ready-made circuit</button>`}
+                   <button class="btn" onclick="copyRefToSandbox()">Copy the ready-made circuit</button>`}
               <button class="btn danger" onclick="deleteSelected()">Delete <kbd>Del</kbd></button>
             </div>
             <button class="btn" onclick="toggleHelpModal(true)"><kbd>?</kbd> All Keys</button>
           </div>
           <details class="shortcut-details">
-          <summary>⌨️ Keyboard shortcuts <span>(optional: every action also has a button)</span></summary>
+          <summary>Keyboard shortcuts <span>(optional: every action also has a button)</span></summary>
           <div class="shortcut-bar">
             <span><kbd>R</kbd> Resistor</span>
             <span><kbd>C</kbd> Cap</span>
@@ -276,13 +276,13 @@ function renderWorkbenchHtml(topic) {
  
         ${state.boardMode === "sandbox" ? `
         <details class="live-sc" ${state.liveDiagramClosed ? "" : "open"} ontoggle="state.liveDiagramClosed=!this.open;if(this.open)Schematic.refresh()">
-          <summary>📐 Circuit diagram of your board <small>(redraws as you add parts and wires)</small></summary>
+          <summary>Circuit diagram of your board <small>(redraws as you add parts and wires)</small></summary>
           <div id="liveSchematic" class="schematic-view"></div>
         </details>` : ""}
  
         <div class="scope-box">
           <div class="scope-head">
-            <span>📈 Oscilloscope <small style="opacity:.7;font-weight:500">(computed live from the circuit)</small></span>
+            <span>Oscilloscope <small style="opacity:.7;font-weight:500">(computed live from the circuit)</small></span>
             <span id="scopeReadout">Purple: input Vi · Green: output Vo</span>
           </div>
           <canvas id="scopeCanvas" width="640" height="200"></canvas>
@@ -468,11 +468,11 @@ function renderBoard() {
  
   const fa = $("faultArea");
   if (fa) {
-    if (sim.faults.length) fa.innerHTML = sim.faults.map(f => `<div class="fault-banner fault-bad">🚨 ${escapeHtml(f)}</div>`).join("");
-    else if (sim.warnings.length) fa.innerHTML = sim.warnings.map(w => `<div class="fault-banner fault-warn">⚠️ ${escapeHtml(w)}</div>`).join("");
+    if (sim.faults.length) fa.innerHTML = sim.faults.map(f => `<div class="fault-banner fault-bad">${escapeHtml(f)}</div>`).join("");
+    else if (sim.warnings.length) fa.innerHTML = sim.warnings.map(w => `<div class="fault-banner fault-warn">${escapeHtml(w)}</div>`).join("");
     else fa.innerHTML = state.boardMode === "reference"
-      ? `<div class="fault-banner fault-ok">✅ <b>Circuit is working.</b> Click any part to change its value, flip a switch, or press <b>📐 Circuit diagram</b> to see the textbook drawing.</div>`
-      : `<div class="fault-banner fault-ok">✏️ <b>Your own board.</b> Add parts from the left, click two pins to join them with a wire, and watch the circuit diagram below draw itself. <kbd>Ctrl</kbd>+<kbd>R</kbd> rotates the selected part. Stuck? Ask the 🤖 AI Lab Tutor.</div>`;
+      ? `<div class="fault-banner fault-ok"><b>Circuit is working.</b> Click any part to change its value, flip a switch, or press <b>Circuit diagram</b> to see the textbook drawing.</div>`
+      : `<div class="fault-banner fault-ok"><b>Your own board.</b> Add parts from the left, click two pins to join them with a wire, and watch the circuit diagram below draw itself. <kbd>Ctrl</kbd>+<kbd>R</kbd> rotates the selected part. Stuck? Ask the AI Lab Tutor.</div>`;
   }
  
   let out = `<defs>

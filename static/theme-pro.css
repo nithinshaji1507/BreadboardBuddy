@@ -613,3 +613,13 @@ html[data-theme="dark"] .tr-v.hi { color: #4ade80; }
 .km-table tbody tr { cursor: default; }
 /* K-map: variable meaning of each Gray code (A' / A for SOP, A / A' for POS) */
 .km-lit { font-size: 11px; font-weight: 700; fill: var(--accent, #a78bfa); }
+
+/* phones: K-map lab (map with literal labels, truth table with 1/0/X pickers) */
+@media (max-width: 640px) {
+  #kmMap svg { width: 100%; height: auto; }
+  .km-main .km-table { max-width: none; width: 100%; font-size: 12px; }
+  .km-main .km-table td, .km-main .km-table th { padding: 3px 4px; }
+  .km-pick { min-width: 24px; min-height: 28px; padding: 2px 4px; margin: 0; }
+  .km-lit { font-size: 12px; }
+  .km-mapwrap { gap: 10px; }
+}

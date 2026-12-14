@@ -1,15 +1,15 @@
 /* scope.js - oscilloscope view: draws the settled waveform computed by engine.js. */
  
 const SCOPE_STYLE = {
-  bgTop: "#140f2b",
-  bgBottom: "#0c0819",
-  minorGrid: "rgba(167,139,250,0.08)",
-  majorGrid: "rgba(167,139,250,0.22)",
-  axis: "rgba(221,214,254,0.55)",
-  label: "#a7a0cc",
-  vin: "#a78bfa",
-  vout: "#34d399",
-  ref: "#f87171",
+  bgTop: "#07090B",
+  bgBottom: "#07090B",
+  minorGrid: "rgba(154,163,174,0.10)",
+  majorGrid: "rgba(154,163,174,0.24)",
+  axis: "rgba(232,234,237,0.50)",
+  label: "#9AA3AE",
+  vin: "#F5A524",
+  vout: "#4CC9F0",
+  ref: "#EF4444",
 };
  
 /* Pick a 1-2-5 division size so the vertical axis has about five divisions per half. */

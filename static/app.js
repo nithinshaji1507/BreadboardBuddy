@@ -41,12 +41,32 @@ function toggleHelpModal(open) {
   $("helpModal").classList.toggle("open", open);
 }
  
+/* ================= ICONS (1.5px stroke, 24px grid) ================= */
+const ICO = d => `<svg class="ico" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">${d}</svg>`;
+const ICON = {
+  sun: ICO('<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>'),
+  moon: ICO('<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/>'),
+  book: ICO('<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v15H5.5A1.5 1.5 0 0 0 4 20.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v15h5.5a1.5 1.5 0 0 1 1.5 1.5z"/>'),
+  flask: ICO('<path d="M9.5 3.5h5M10.5 3.5v5.5L5 19a1.3 1.3 0 0 0 1.2 1.5h11.6A1.3 1.3 0 0 0 19 19l-5.5-10V3.5M7.5 14.5h9"/>'),
+  check: ICO('<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/>'),
+  board: ICO('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h.01M11 9h.01M15 9h.01M7 13h.01M11 13h.01M15 13h.01M7 9v4h4M15 9v4"/>'),
+  scope: ICO('<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M5.5 12.5c1.5 0 1.8-5 3.3-5s1.8 6 3.2 6 1.8-4 3.3-4 1.5 2.5 3.2 2.5M8 20.5h8M12 17v3.5"/>'),
+  gate: ICO('<path d="M6 6h5a6 6 0 0 1 0 12H6zM3 9.5h3M3 14.5h3M17 12h4"/>'),
+  grid: ICO('<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 12h16M12 4v16"/><path d="M14.5 6.5h3v3h-3z"/>'),
+  swap: ICO('<path d="M4 8h13l-3-3M20 16H7l3 3"/>'),
+  chat: ICO('<path d="M4 5.5h16v10H9l-5 4z"/><path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01"/>'),
+  bug: ICO('<rect x="7.5" y="8" width="9" height="12" rx="4.5"/><path d="M9.5 8a2.5 2.5 0 0 1 5 0M12 12v8M3.5 13h4M16.5 13h4M4.5 8.5l3 2M19.5 8.5l-3 2M4.5 19l3-2M19.5 19l-3-2"/>'),
+  arrow: ICO('<path d="M5 12h14M13 6l6 6-6 6"/>'),
+  wave: ICO('<path d="M2.5 12c2 0 2.5-6 4.75-6S9.75 18 12 18s2.75-12 4.75-12 2.75 6 4.75 6"/>'),
+  bits: ICO('<path d="M3 16h3V8h4v8h4V8h4v8h3"/>'),
+};
+
 /* ================= THEME ================= */
 function toggleTheme() {
   const html = document.documentElement;
   const next = html.getAttribute("data-theme") === "dark" ? "light" : "dark";
   html.setAttribute("data-theme", next);
-  $("themeBtn").textContent = next === "dark" ? "☀️ Daylight" : "🌙 Twilight";
+  setThemeIcon(next);
   localStorage.setItem("cc_theme", next);
   if (state.mode === "lab" && state.subtab === "builder") { renderBoard(); renderScope(); }
 }
@@ -54,7 +74,13 @@ function toggleTheme() {
 function initTheme() {
   const saved = localStorage.getItem("cc_theme") || "dark";
   document.documentElement.setAttribute("data-theme", saved);
-  $("themeBtn").textContent = saved === "dark" ? "☀️ Daylight" : "🌙 Twilight";
+  setThemeIcon(saved);
+}
+function setThemeIcon(theme) {
+  const b = $("themeBtn");
+  b.innerHTML = theme === "dark" ? ICON.sun : ICON.moon;
+  b.title = theme === "dark" ? "Switch to light theme" : "Switch to dark theme";
+  b.setAttribute("aria-label", b.title);
 }
  
 /* ================= AI TUTOR CHAT =================
@@ -70,7 +96,7 @@ function toggleChat() {
 }
 function toggleChatSize() {
   $("chatDock").classList.toggle("wide");
-  $("chatExpand").textContent = $("chatDock").classList.contains("wide") ? "🗗" : "⛶";
+  $("chatExpand").textContent = $("chatDock").classList.contains("wide") ? "⇲" : "⛶";
 }
  
 async function loadTutorStatus() {
@@ -182,12 +208,12 @@ async function sendChat() {
     }
     if (errorText) {
       bubble.classList.add("err");
-      bubble.innerHTML = renderMarkdown((reply ? reply + "\n\n" : "") + "⚠️ " + errorText
+      bubble.innerHTML = renderMarkdown((reply ? reply + "\n\n" : "") + "" + errorText
         + "\n\nFix the key or model in `.env`, restart `python app.py`, then ask again.");
     }
   } catch (err) {
     if (err.name === "AbortError") reply += reply ? "\n\n*(stopped)*" : "*(stopped)*";
-    else { bubble.classList.add("err"); reply = ""; bubble.innerHTML = renderMarkdown("⚠️ Could not reach the tutor. Check that `python app.py` is still running."); }
+    else { bubble.classList.add("err"); reply = ""; bubble.innerHTML = renderMarkdown("Could not reach the tutor. Check that `python app.py` is still running."); }
     if (reply) bubble.innerHTML = renderMarkdown(reply);
   } finally {
     bubble.classList.remove("pending");
@@ -594,79 +620,138 @@ function trackTopics(track) {
 }
  
 /* ---------- welcome page ---------- */
-const HERO_ART = `
-  <svg class="hero-scope" viewBox="0 0 360 230" role="img" aria-label="An oscilloscope showing a sine wave and its clipped output">
-    <defs>
-      <linearGradient id="heroScreen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b1440"/><stop offset="1" stop-color="#0d0920"/></linearGradient>
-      <pattern id="heroGrid" width="30" height="30" patternUnits="userSpaceOnUse"><path d="M30 0H0V30" fill="none" stroke="rgba(167,139,250,.16)"/></pattern>
-    </defs>
-    <rect x="8" y="8" width="344" height="214" rx="18" fill="url(#heroScreen)" stroke="rgba(167,139,250,.35)"/>
-    <rect x="24" y="30" width="312" height="170" rx="8" fill="url(#heroGrid)"/>
-    <line x1="24" y1="115" x2="336" y2="115" stroke="rgba(167,139,250,.35)"/>
-    <path class="hero-in" pathLength="1000" d="M24 115 C 50 35, 76 35, 102 115 S 154 195, 180 115 S 232 35, 258 115 S 310 195, 336 115" />
-    <path class="hero-out" pathLength="1000" d="M24 115 C 34 84, 44 72, 52 72 L 74 72 C 82 72, 92 84, 102 115 S 154 195, 180 115 C 190 84, 200 72, 208 72 L 230 72 C 238 72, 248 84, 258 115 S 310 195, 336 115" />
-    <text x="30" y="24" class="hero-lbl">Vi (input)</text>
-    <text x="270" y="24" class="hero-lbl out">Vo (clipped)</text>
+/* PCB traces behind the hero; each one is drawn twice: a faint copper line and an amber current pulse. */
+const HERO_TRACES = [
+  ["M0 70H210V150H430V110H640", 0, 9], ["M1200 56H990V136H830V214H700", 1.5, 11],
+  ["M0 296H150V236H370V318H540", 3, 8], ["M1200 330H1050V268H890V356H760V430", .8, 13],
+  ["M300 0V54H520V34H780V0", 4.2, 7], ["M0 440H270V398H490V472H660", 2.4, 12],
+  ["M1200 470H960V424H830", 5, 6], ["M640 520V470H720V390H930", 6.3, 14],
+];
+function heroBg() {
+  const pads = [];
+  HERO_TRACES.forEach(([d]) => {
+    let x = 0, y = 0, list = [];
+    d.replace(/([MHV])([\d.]+)(?:\s([\d.]+))?/g, (_, c, a, b2) => {
+      if (c === "M") { x = +a; y = +b2; } else if (c === "H") x = +a; else y = +a;
+      list.push([x, y]);
+    });
+    pads.push(list[0], list[list.length - 1]);
+    list.slice(1, -1).forEach((p, i) => { if (i % 2 === 0) pads.push(p.concat("via")); });
+  });
+  return `<svg class="lp-traces" viewBox="0 0 1200 520" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    ${HERO_TRACES.map(([d]) => `<path class="tr" d="${d}"/>`).join("")}
+    ${pads.map(p => p[2] ? `<circle class="via" cx="${p[0]}" cy="${p[1]}" r="3.2"/>` : `<circle class="pad" cx="${p[0]}" cy="${p[1]}" r="5"/>`).join("")}
+    ${HERO_TRACES.map(([d, delay, dur]) => `<path class="pulse" pathLength="630" d="${d}" style="animation-duration:${dur}s;animation-delay:-${delay}s"/>`).join("")}
   </svg>`;
- 
+}
+
+/* Oscilloscope panel: shunt positive clipper at 1 kHz, Vi = 5 V peak.
+   10 x 8 divisions of 40 px; 2 V/div (20 px per volt); 0.2 ms/div (two cycles). */
+function heroScope() {
+  const W = 400, H = 320, mid = H / 2;
+  let vi = "", vo = "";
+  for (let x = 0; x <= W; x += 2) {
+    const v = 5 * Math.sin(2 * Math.PI * x / 200);
+    vi += `${x ? "L" : "M"}${x} ${(mid - v * 20).toFixed(1)}`;
+    vo += `${x ? "L" : "M"}${x} ${(mid - Math.min(v, 0.7) * 20).toFixed(1)}`;
+  }
+  let grid = "";
+  for (let i = 1; i < 10; i++) grid += `<path class="${i === 5 ? "ax" : "gl"}" d="M${i * 40} 0V${H}"/>`;
+  for (let j = 1; j < 8; j++) grid += `<path class="${j === 4 ? "ax" : "gl"}" d="M0 ${j * 40}H${W}"/>`;
+  for (let x = 8; x < W; x += 8) grid += `<path class="tk" d="M${x} ${mid - 3}V${mid + 3}"/>`;
+  for (let y = 8; y < H; y += 8) grid += `<path class="tk" d="M${W / 2 - 3} ${y}H${W / 2 + 3}"/>`;
+  return `<figure class="lp-scope" aria-label="Oscilloscope: shunt positive clipper. Vi is a 5 V sine; Vo follows the negative half and stays flat at +0.7 V on the positive half.">
+    <div class="lp-scope-top"><span class="tag">CH1 <b class="c1">Vi</b> 2 V/div</span><span class="tag">CH2 <b class="c2">Vo</b> 2 V/div</span><span class="tag right">1 kHz</span></div>
+    <svg viewBox="-8 -8 ${W + 16} ${H + 16}" class="lp-screen" role="img">
+      <defs><clipPath id="lpSweep"><rect class="sweep" x="-8" y="-8" width="${W + 16}" height="${H + 16}"/></clipPath></defs>
+      <rect x="-8" y="-8" width="${W + 16}" height="${H + 16}" rx="6" class="scr"/>
+      <rect x="0" y="0" width="${W}" height="${H}" class="frame"/>${grid}
+      <g clip-path="url(#lpSweep)">
+        <path class="vi" d="${vi}"/><path class="vo" d="${vo}"/>
+      </g>
+      <text x="${W - 4}" y="${mid - 14 - 4}" class="lvl" text-anchor="end">+0.7 V</text>
+    </svg>
+    <div class="lp-scope-bot"><span class="tag">0.2 ms/div</span><span class="tag">Shunt positive clipper · Si diode</span></div>
+  </figure>`;
+}
+
 function renderHome() {
-  const card = track => {
-    const list = trackTopics(track);
-    return `<div class="path-card">
-      <div class="path-head">
-        <div><div class="path-ico">${track === "analog" ? "〰️" : "🔢"}</div></div>
-        <div style="flex:1">
-          <h3>${track === "analog" ? "Analog Electronics" : "Digital Electronics"}</h3>
-          <p>${track === "analog"
-            ? "Voltages that change smoothly: resistors, diodes, clippers, clampers, filters and transistors."
-            : "Signals that are only 0 or 1: logic gates, Boolean algebra, K-maps, adders and parity."}</p>
-        </div>
-      </div>
-      <ol class="path-list">
-        ${list.map((t, i) => `<li><button onclick="openTopic('${t.id}')">
-          <span class="t-num">${i + 1}</span>
-          <span class="t-title">${escapeHtml(t.title)}</span></button></li>`).join("")}
-      </ol>
-      <button class="btn primary" style="width:100%;margin-top:10px" onclick="startTrack('${track}')">
-        Start ${track === "analog" ? "Analog" : "Digital"} →</button>
-    </div>`;
-  };
+  const list = track => trackTopics(track).map((t, i) => `<li><button type="button" onclick="openTopic('${t.id}')">
+      <span class="n">${String(i + 1).padStart(2, "0")}</span><span class="t">${escapeHtml(t.title)}</span>${ICON.arrow}</button></li>`).join("");
+  const n = { a: trackTopics("analog").length, d: trackTopics("digital").length };
+  const tools = [
+    ["board", "Circuit simulator", "Place parts on a breadboard and read live voltages and currents.", "startTrack('analog')"],
+    ["scope", "Oscilloscope", "Input and output waveforms with real V/div and time/div settings.", "startTrack('analog')"],
+    ["gate", "Logic circuit simulator", "Flip inputs and trace every gate's output, with the algebra beside it.", "startTrack('digital')"],
+    ["grid", "K-map lab", "Fill a 2, 3 or 4 variable map and get the simplest SOP or POS.", "openKmapTopic()"],
+    ["swap", "Boolean converter", "De Morgan steps, NAND-only and NOR-only forms, SOP to POS.", "openKmapTopic()"],
+    ["chat", "AI lab tutor", "Ask about the circuit on screen. It answers study questions only.", "toggleChat()"],
+    ["bug", "DeadBread fault finding", "Broken circuits to debug. Opens a separate practice site.", null],
+  ];
   $("workspace").innerHTML = `
-    <section class="home">
-      <div class="hero">
-        <div class="hero-text">
-          <span class="eyebrow">Interactive electronics lab · By engineers, for engineers</span>
-          <h1>Learn electronics by <span class="grad-text">watching it work</span>.</h1>
-          <p>Each topic starts with a plain-language idea, then lets you build the circuit, flip switches, and watch the waveform change. A short quiz at the end tells you what stuck. No experience needed.</p>
-          <div class="hero-cta">
-            <button class="btn primary big" onclick="startTrack('analog')">Start learning →</button>
-            <button class="btn big" onclick="startTrack('digital')">Explore Digital</button>
+    <section class="lp">
+      <div class="lp-hero">
+        <div class="lp-hero-bg">${heroBg()}</div>
+        <div class="lp-hero-in">
+          <div class="lp-copy">
+            <span class="mono-tag">Interactive electronics lab</span>
+            <h1>Learn electronics by watching it work.</h1>
+            <p>Each topic starts with a plain-language idea, then lets you build the circuit, flip switches, and watch the waveform change. A short quiz at the end tells you what stuck. No experience needed.</p>
+            <div class="lp-cta">
+              <button class="btn primary big" type="button" onclick="startTrack('analog')">Start learning</button>
+              <button class="btn outline big" type="button" onclick="startTrack('digital')">Explore digital</button>
+            </div>
+            <p class="lp-quiet">${state.topics.length} topics · live circuit simulator · instant quiz feedback</p>
           </div>
-          <div class="hero-stats"><span><b>${state.topics.length}</b> topics</span><span><b>Live</b> circuit simulator</span><span><b>Instant</b> quiz feedback</span></div>
+          ${heroScope()}
         </div>
-        <div class="hero-art">${HERO_ART}</div>
       </div>
- 
-      <h2 class="home-h2">How each topic works</h2>
-      <div class="how">
-        <div class="how-card"><span class="how-num">1</span><div class="how-ico">💡</div><h3>Learn the idea</h3><p>A real-world analogy, the steps in order, and the one formula you need.</p></div>
-        <div class="how-card"><span class="how-num">2</span><div class="how-ico">🧪</div><h3>Try it in the lab</h3><p>Flip switches and change values. The circuit, its diagram and the oscilloscope respond instantly.</p></div>
-        <div class="how-card"><span class="how-num">3</span><div class="how-ico">✅</div><h3>Check yourself</h3><p>A few quick questions, each with an explanation, so you know what to revisit.</p></div>
-      </div>
- 
-      <h2 class="home-h2">Choose your path</h2>
-      <div class="paths">${card("analog")}${card("digital")}</div>
- 
-      <div class="tips">
-        <div class="tip"><b>Go in order.</b> Topics in each path build on the one before.</div>
-        <div class="tip"><b>Stuck?</b> The 🤖 AI Lab Tutor (bottom right) can see your circuit.</div>
-        <div class="tip"><b>Shortcuts are optional.</b> Every action also has a button.</div>
-        <div class="tip"><b>No sign-up, nothing saved.</b> Open any topic, learn, and leave whenever you like.</div>
-      </div>
-      <footer class="credits">Made by <b>Nithin Shaji</b>, <b>Sandeep G</b> and <b>Mythrayan Varma D</b></footer>
+
+      <section class="lp-sec">
+        <h2>How each topic works</h2>
+        <div class="lp-how">
+          <div><span class="mono-num">01</span>${ICON.book}<h3>Learn the idea</h3><p>A real-world analogy, the steps in order, and the one formula you need.</p></div>
+          <div><span class="mono-num">02</span>${ICON.flask}<h3>Try it in the lab</h3><p>Change values and flip switches; the circuit, diagram and scope respond at once.</p></div>
+          <div><span class="mono-num">03</span>${ICON.check}<h3>Check yourself</h3><p>Quick questions with explanations, so you know what to revisit.</p></div>
+        </div>
+      </section>
+
+      <section class="lp-sec">
+        <h2>Two tracks</h2>
+        <p class="lp-sub">Both tracks cover the first two semesters. Topics build on each other, so going in order helps.</p>
+        <div class="lp-tracks">
+          <div class="lp-track"><div class="lp-track-h">${ICON.wave}<h3>Analog</h3><span class="mono-tag">${n.a} topics</span></div><ol>${list("analog")}</ol></div>
+          <div class="lp-track"><div class="lp-track-h">${ICON.bits}<h3>Digital</h3><span class="mono-tag">${n.d} topics</span></div><ol>${list("digital")}</ol></div>
+        </div>
+      </section>
+
+      <section class="lp-sec">
+        <h2>On the bench</h2>
+        <div class="lp-tools">
+          ${tools.map(([ic, t, d, go]) => go
+            ? `<button type="button" class="lp-tool" onclick="${go}">${ICON[ic]}<h3>${t}</h3><p>${d}</p></button>`
+            : `<a class="lp-tool" href="https://deadbread.onrender.com" target="_blank" rel="noopener">${ICON[ic]}<h3>${t}</h3><p>${d}</p></a>`).join("")}
+        </div>
+      </section>
+
+      <footer class="lp-foot">
+        <div class="lp-foot-brand"><svg class="logo-mark" viewBox="0 0 28 28" width="24" height="24" aria-hidden="true"><rect x="1.5" y="1.5" width="25" height="25" rx="6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5 15h4l2.2-6 3.4 11 3-8.5 1.9 3.5H23" fill="none" stroke="var(--accent)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>BreadboardBuddy</span></div>
+        <p>Built by engineers, for engineers.</p>
+        <p class="credits">Made by <b>Nithin Shaji</b>, <b>Sandeep G</b> and <b>Mythrayan Varma D</b></p>
+        <nav class="lp-foot-links" aria-label="Footer">
+          <button type="button" onclick="startTrack('analog')">Learn &amp; build</button>
+          <button type="button" onclick="state.mode='quiz';renderAll()">Quizzes</button>
+          <a href="https://deadbread.onrender.com" target="_blank" rel="noopener">DeadBread</a>
+        </nav>
+      </footer>
     </section>`;
 }
- 
+
+function openKmapTopic() {
+  const t = state.topics.find(x => /k-?map/i.test(x.id + x.title)) || state.topics.find(x => x.track === "digital");
+  if (t) openTopic(t.id);
+}
+
 function openTopic(id) {
   const topic = state.topics.find(t => t.id === id);
   if (!topic) return;
@@ -766,8 +851,8 @@ function renderWorkspace() {
         <div class="mode-toggle">
           ${specialViews(topic).map(v => `<button class="${state.labView === v.key ? "active" : ""}" onclick="openSpecial('${v.key}')">${v.label}</button>`).join("")}
           ${topic.kmaplab ? "" : `
-          <button class="${state.labView === "board" && state.boardMode === "reference" ? "active" : ""}" onclick="switchBoardMode('reference')">📘 Ready-made circuit</button>
-          <button class="${state.labView === "board" && state.boardMode === "sandbox" ? "active" : ""}" onclick="switchBoardMode('sandbox')">✏️ Build it yourself</button>`}
+          <button class="${state.labView === "board" && state.boardMode === "reference" ? "active" : ""}" onclick="switchBoardMode('reference')">Ready-made circuit</button>
+          <button class="${state.labView === "board" && state.boardMode === "sandbox" ? "active" : ""}" onclick="switchBoardMode('sandbox')">Build it yourself</button>`}
         </div>
       </div>` : ""}
  
@@ -791,10 +876,10 @@ function renderWorkspace() {
 function specialViews(topic) {
   const views = [];
   if (!topic) return views;
-  if (topic.switchsim) views.push({ key: "switchsim", label: "⚡ Switch Logic Simulator", html: () => SwitchLogic.html(), mount: () => SwitchLogic.mount() });
-  if (topic.logicsim) views.push({ key: "logicsim", label: "⚡ Logic Circuit Simulator", html: () => LogicLab.html(topic.logicsim), mount: () => LogicLab.mount() });
-  if (topic.kmaplab) views.push({ key: "kmap", label: "🗺️ K-Map Lab", html: () => KMap.html(), mount: () => KMap.mount() });
-  if (topic.boolsim) views.push({ key: "boolsim", label: "🔄 Boolean Converter", html: () => BoolLab.html(), mount: () => BoolLab.mount() });
+  if (topic.switchsim) views.push({ key: "switchsim", label: "Switch Logic Simulator", html: () => SwitchLogic.html(), mount: () => SwitchLogic.mount() });
+  if (topic.logicsim) views.push({ key: "logicsim", label: "Logic Circuit Simulator", html: () => LogicLab.html(topic.logicsim), mount: () => LogicLab.mount() });
+  if (topic.kmaplab) views.push({ key: "kmap", label: "K-Map Lab", html: () => KMap.html(), mount: () => KMap.mount() });
+  if (topic.boolsim) views.push({ key: "boolsim", label: "Boolean Converter", html: () => BoolLab.html(), mount: () => BoolLab.mount() });
   return views;
 }
  
@@ -819,16 +904,16 @@ function renderBasicsHtml(topic) {
   return `
     <div class="learn">
       <div class="learn-card idea">
-        <div class="learn-ico">💡</div>
+        <div class="learn-ico">${ICON.book}</div>
         <div><h3>The big idea</h3><p>${escapeHtml(topic.analogy)}</p></div>
       </div>
       <div class="learn-grid">
         <div class="learn-card">
-          <h3>🧭 How it works, step by step</h3>
+          <h3>How it works, step by step</h3>
           <ol class="learn-steps">${topic.steps.map(s => `<li>${escapeHtml(s)}</li>`).join("")}</ol>
         </div>
         <div class="learn-card">
-          <h3>📐 The key formula</h3>
+          <h3>The key formula</h3>
           <div class="formula">${escapeHtml(topic.formula)}</div>
           <p class="learn-hint">No need to memorise it yet: in the lab you'll see each part of it change the output.</p>
         </div>
@@ -899,17 +984,17 @@ function renderQuizSection(topic) {
       ${topicHeaderHtml(topic)}
       <div class="quiz-bar">
         <div>
-          <span class="quiz-tag ${isAi ? "ai" : ""}">${isAi ? "✨ AI-generated set" : "📘 Built-in questions"}</span>
+          <span class="quiz-tag ${isAi ? "ai" : ""}">${isAi ? "AI-generated set" : "Built-in questions"}</span>
           <span class="quiz-bar-txt">Pick an answer for each question. You'll see the explanation straight away. Nothing is saved.</span>
         </div>
         <div class="quiz-bar-btns">
-          ${isAi ? `<button class="btn" onclick="useBuiltInQuiz('${topic.id}')" ${loading ? "disabled" : ""}>📘 Built-in questions</button>` : ""}
+          ${isAi ? `<button class="btn" onclick="useBuiltInQuiz('${topic.id}')" ${loading ? "disabled" : ""}>Built-in questions</button>` : ""}
           <button class="btn primary" onclick="generateQuiz('${topic.id}')" ${loading ? "disabled" : ""}>
-            ${loading ? "⏳ Writing questions…" : isAi ? "✨ Another AI set" : "✨ New AI questions"}</button>
+            ${loading ? "Writing questions…" : isAi ? "Another AI set" : "New AI questions"}</button>
         </div>
       </div>
-      ${error ? `<p class="quiz-err">⚠️ ${escapeHtml(error)}</p>` : ""}
-      ${isAi ? `<p class="quiz-note">These questions were written by the AI just now. If an answer looks wrong, ask the tutor 💬 to explain it.</p>` : ""}
+      ${error ? `<p class="quiz-err">${escapeHtml(error)}</p>` : ""}
+      ${isAi ? `<p class="quiz-note">These questions were written by the AI just now. If an answer looks wrong, ask the AI lab tutor to explain it.</p>` : ""}
       ${qs.length === 0 ? `<p>No quiz questions for this topic yet.</p>` : ""}
       <div style="${loading ? "opacity:.45;pointer-events:none" : ""}">
       ${qs.map((q, qi) => {
@@ -927,7 +1012,7 @@ function renderQuizSection(topic) {
               return `<button class="${cls}" ${locked ? "disabled" : ""} onclick="answerQuiz('${topic.id}',${qi},${oi})">${escapeHtml(opt)}</button>`;
             }).join("")}
           </div>
-          ${locked ? `<p style="margin-top:8px;font-size:13px;color:var(--accent)">💡 ${escapeHtml(q.exp)}</p>` : ""}
+          ${locked ? `<p style="margin-top:8px;font-size:13px;color:var(--accent)">${escapeHtml(q.exp)}</p>` : ""}
         </div>`;
       }).join("")}
       </div>
@@ -936,7 +1021,7 @@ function renderQuizSection(topic) {
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn" onclick="goStep('lab')">Back to the lab</button>
           <button class="btn" onclick="retryQuiz('${topic.id}')">↻ Retry these</button>
-          <button class="btn" onclick="generateQuiz('${topic.id}')" ${loading ? "disabled" : ""}>✨ New AI questions</button>
+          <button class="btn" onclick="generateQuiz('${topic.id}')" ${loading ? "disabled" : ""}>New AI questions</button>
           <button class="btn primary" onclick="nextTopic()">Next topic →</button>
         </div></div>` : ""}
     </div>
@@ -967,6 +1052,15 @@ function bindEvents() {
     if (first) selectTopic(first.id);
   };
   $("themeBtn").onclick = toggleTheme;
+  $("navStart").onclick = () => startTrack("analog");
+  $("navToggle").onclick = () => {
+    const open = document.querySelector("header").classList.toggle("nav-open");
+    $("navToggle").setAttribute("aria-expanded", open);
+    $("navToggle").setAttribute("aria-label", open ? "Close menu" : "Open menu");
+  };
+  $("mainNav").addEventListener("click", e => {
+    if (e.target.closest("button,a") && e.target.id !== "themeBtn") document.querySelector("header").classList.remove("nav-open");
+  });
   $("helpBtn").onclick = () => toggleHelpModal(true);
   $("helpClose").onclick = () => toggleHelpModal(false);
   $("helpModal").onclick = e => { if (e.target === $("helpModal")) toggleHelpModal(false); };

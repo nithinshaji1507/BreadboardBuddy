@@ -370,7 +370,7 @@
     const r = solved(), side = r[lab.view], sop = lab.view === "sop";
     const colors = GROUP_COLORS;
     const groups = side.terms.map((p, i) => ({ cells: r.covers(p), color: colors[i % colors.length] }));
-    el("kmMap").innerHTML = svg({ n, names, vals: lab.vals, groups, cell: 58, click: true, focus: lab.focus });
+    el("kmMap").innerHTML = svg({ n, names, vals: lab.vals, groups, cell: 58, click: true, focus: lab.focus, lits: lab.view });
     el("kmMap").querySelectorAll(".km-cell.click").forEach(g => { g.onclick = () => cycle(+g.dataset.m); });
     el("kmMapExpr").innerHTML = `F = ${exprStr(side.terms, names, lab.view, true, colors)}`;
 

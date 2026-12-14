@@ -274,26 +274,64 @@ function drawScopeMessage(ctx, W, H, text) {
   ctx.fillText(text, W / 2, H / 2);
 }
  
-/* No AC source on the board: show the steady DC level at the probe. */
+/* No AC source on the board: show the steady DC levels. Vin (the supply) is drawn dashed and Vo solid,
+   on a labelled scale, so regulation is easy to see. With a zener in the circuit, I, Iz and IL are shown too. */
 function drawDcScope(ctx, W, H, padL, padR, padT, padB, sim, probe) {
-  const plotH = H - padT - padB;
-  const v = probe && sim.nl.outNode >= 0 ? sim.V[sim.nl.outNode] : 0;
-  const span = Math.max(6, Math.ceil(Math.abs(v) / 2) * 2 + 2);
-  const Y = val => padT + plotH / 2 - (val / span) * (plotH / 2);
- 
-  ctx.strokeStyle = SCOPE_STYLE.majorGrid;
-  ctx.beginPath(); ctx.moveTo(padL, Y(0)); ctx.lineTo(W - padR, Y(0)); ctx.stroke();
- 
-  ctx.save();
-  ctx.shadowColor = SCOPE_STYLE.vout;
-  ctx.shadowBlur = 10;
-  ctx.strokeStyle = SCOPE_STYLE.vout;
-  ctx.lineWidth = 2.6;
-  ctx.beginPath(); ctx.moveTo(padL, Y(v)); ctx.lineTo(W - padR, Y(v)); ctx.stroke();
-  ctx.restore();
- 
+  const plotH = H - padT - padB, plotW = W - padL - padR;
+  const vAt = i => (i >= 0 ? sim.V[i] : 0);
+  const v = probe && sim.nl.outNode >= 0 ? vAt(sim.nl.outNode) : 0;
+  const { comps } = activeBoard();
+  const src = comps.find(c => c.type === "dc_v");
+  const vin = src ? Number(src.props.v) || 0 : null;
+  const top = Math.max(Math.abs(v), Math.abs(vin || 0), 1);
+  const step = scopeNiceStep(top * 1.25);
+  const span = Math.max(step * 2, Math.ceil((top * 1.15) / step) * step);
+  const lo = v >= 0 && (vin === null || vin >= 0) ? 0 : -span;   // all levels positive: show 0 V and up only
+  const Y = val => padT + plotH - ((val - lo) / (span - lo)) * plotH;
+
+  // graticule and voltage labels
+  ctx.lineWidth = 1;
+  ctx.font = "600 11px system-ui, -apple-system, Segoe UI, Roboto, sans-serif";
+  ctx.textAlign = "right"; ctx.textBaseline = "middle";
+  for (let g = lo; g <= span + 1e-9; g += step) {
+    ctx.strokeStyle = Math.abs(g) < 1e-9 ? SCOPE_STYLE.axis : SCOPE_STYLE.majorGrid;
+    ctx.beginPath(); ctx.moveTo(padL, Y(g) + 0.5); ctx.lineTo(padL + plotW, Y(g) + 0.5); ctx.stroke();
+    ctx.fillStyle = SCOPE_STYLE.label;
+    ctx.fillText(scopeFormatVolts(g), padL - 7, Y(g));
+  }
+  ctx.strokeStyle = SCOPE_STYLE.axis;
+  ctx.beginPath(); ctx.moveTo(padL, padT); ctx.lineTo(padL, padT + plotH); ctx.stroke();
+
+  const level = (val, color, dashed, label) => {
+    ctx.save();
+    ctx.strokeStyle = color; ctx.lineWidth = dashed ? 1.8 : 2.6;
+    if (dashed) ctx.setLineDash([7, 5]); else { ctx.shadowColor = color; ctx.shadowBlur = 10; }
+    ctx.beginPath(); ctx.moveTo(padL, Y(val)); ctx.lineTo(padL + plotW, Y(val)); ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = color; ctx.textAlign = "right"; ctx.textBaseline = "bottom";
+    ctx.fillText(label, padL + plotW - 6, Y(val) - 4);
+  };
+  if (src) level(vin, SCOPE_STYLE.vin, true, `Vin ${scopeFormatVolts(vin)}`);
+  if (probe) level(v, SCOPE_STYLE.vout, false, `Vo ${scopeFormatVolts(v)}`);
+  ctx.textAlign = "left"; ctx.textBaseline = "middle";
+  if (src) drawLegendItem(ctx, padL + 8, 11, SCOPE_STYLE.vin, "Vin (supply)", true);
+  if (probe) drawLegendItem(ctx, padL + 150, 11, SCOPE_STYLE.vout, "Vo (output)", false);
+
+  // zener circuits: supply current I, zener current Iz and load current IL = I − Iz
+  let extra = "";
+  const zEl = sim.nl.elements.filter(e => e.type === "zener");
+  const sEl = src && sim.nl.elements.find(e => e.id === src.id);
+  if (zEl.length === 1 && sEl) {
+    const z = zEl[0], vz = Number(z.props.vz) || 5.1;
+    const vr = vAt(z.n.k) - vAt(z.n.a);
+    const iz = vr >= vz ? (vr - vz) / ENGINE.RON_DIODE : 0;
+    const i = ENGINE.GS * (vin - (vAt(sEl.n.p) - vAt(sEl.n.n)));
+    const mA = x => (x * 1000).toFixed(1) + " mA";
+    extra = `  |  I = ${mA(i)}, Iz = ${mA(iz)}, IL = ${mA(i - iz)}${iz <= 0 ? " (zener OFF: not regulating)" : ""}`;
+  }
   $("scopeReadout").textContent = probe
-    ? `DC level at Vo = ${scopeFormatVolts(v)}`
+    ? `DC: ${src ? `Vin = ${scopeFormatVolts(vin)}, ` : ""}Vo = ${scopeFormatVolts(v)}${extra}`
     : "Press [P] to place a Vo probe and measure the voltage";
 }
+
  

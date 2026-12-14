@@ -193,22 +193,23 @@ const PRESETS = {
     wires:[{from:"vi.p",to:"c1.a",color:"#a78bfa"},{from:"c1.b",to:"d1.a",color:"#34d399"},{from:"c1.b",to:"rl.a",color:"#34d399"},{from:"c1.b",to:"vo.in",color:"#34d399"},{from:"d1.k",to:"vb.n",color:"#f87171"},{from:"vb.p",to:"g1.g",color:"#94a3b8"},{from:"rl.b",to:"g1.g",color:"#94a3b8"},{from:"vi.n",to:"g1.g",color:"#94a3b8"}]
   },
   doubler: {
-    comps:[{id:"vi",type:"ac_v",x:35,y:150,props:{vp:5,freq:50}},{id:"c1",type:"cap",x:160,y:115,props:{c:22}},{id:"d1",type:"diode",x:270,y:190,props:{vf:0}},{id:"d2",type:"diode",x:370,y:115,props:{vf:0}},{id:"c2",type:"cap",x:480,y:190,props:{c:22}},{id:"rl",type:"res",x:560,y:200,props:{r:1000000}},{id:"vo",type:"probe",x:580,y:115,props:{}},{id:"g1",type:"gnd",x:280,y:305,props:{}}],
+    comps:[{id:"vi",type:"ac_v",x:35,y:150,props:{vp:5,freq:50}},{id:"c1",type:"cap",x:160,y:115,props:{c:22}},{id:"d1",type:"diode",x:270,y:190,props:{vf:0}},{id:"d2",type:"diode",x:370,y:115,props:{vf:0}},{id:"c2",type:"cap",x:480,y:190,props:{c:22}},{id:"rl",type:"res",x:560,y:200,props:{r:10000}},{id:"vo",type:"probe",x:580,y:115,props:{}},{id:"g1",type:"gnd",x:280,y:305,props:{}}],
     wires:[{from:"vi.p",to:"c1.a",color:"#a78bfa"},{from:"c1.b",to:"d1.k",color:"#38bdf8"},{from:"c1.b",to:"d2.a",color:"#38bdf8"},{from:"d2.k",to:"c2.a",color:"#34d399"},{from:"d2.k",to:"vo.in",color:"#34d399"},{from:"d2.k",to:"rl.a",color:"#34d399"},{from:"rl.b",to:"g1.g",color:"#94a3b8"},{from:"d1.a",to:"g1.g",color:"#94a3b8"},{from:"c2.b",to:"g1.g",color:"#94a3b8"},{from:"vi.n",to:"g1.g",color:"#94a3b8"}]
   },
-  // Multiplier presets show the textbook (ideal) result: ideal diodes (Vf = 0 V) and a light load
-  // RL = 1 MΩ, so Vo sits flat at about n·Vm (10 V, 15 V, 20 V for Vm = 5 V). Students can set each
-  // diode's Vf to 0.7 V (n·Vm − n·0.7 V) or RL to 22 kΩ (sag and ripple) to see a real circuit.
+  // Multiplier presets: ideal diodes (Vf = 0 V) with a real load RL, so Vo sits close to n·Vm
+  // (about 9 V, 14 V, 18 V for Vm = 5 V) but still shows the sawtooth ripple of a loaded circuit.
+  // RL is chosen per preset (10 kΩ, 47 kΩ, 56 kΩ) so the ripple is clearly visible on each.
+  // Students can set each diode's Vf to 0.7 V to see real silicon diodes (n·Vm − n·0.7 V).
   // Half-wave tripler (C1, D1, C2, D2, C3, D3). The textbook takes Vo = 3Vm across C1 + C3, so
   // ground sits on that end of the source (vi.p) and the probe at node C reads 3Vm directly.
   tripler: {
-    comps:[{id:"vi",type:"ac_v",x:25,y:190,props:{vp:5,freq:50}},{id:"g1",type:"gnd",x:40,y:60,props:{}},{id:"c1",type:"cap",x:150,y:90,props:{c:22}},{id:"d1",type:"diode",x:150,y:300,props:{vf:0}},{id:"d2",type:"diode",x:300,y:190,props:{vf:0}},{id:"c2",type:"cap",x:300,y:370,props:{c:22}},{id:"c3",type:"cap",x:300,y:40,props:{c:22}},{id:"d3",type:"diode",x:450,y:190,props:{vf:0}},{id:"rl",type:"res",x:560,y:250,props:{r:1000000}},{id:"vo",type:"probe",x:575,y:120,props:{}}],
+    comps:[{id:"vi",type:"ac_v",x:25,y:190,props:{vp:5,freq:50}},{id:"g1",type:"gnd",x:40,y:60,props:{}},{id:"c1",type:"cap",x:150,y:90,props:{c:22}},{id:"d1",type:"diode",x:150,y:300,props:{vf:0}},{id:"d2",type:"diode",x:300,y:190,props:{vf:0}},{id:"c2",type:"cap",x:300,y:370,props:{c:22}},{id:"c3",type:"cap",x:300,y:40,props:{c:22}},{id:"d3",type:"diode",x:450,y:190,props:{vf:0}},{id:"rl",type:"res",x:560,y:250,props:{r:47000}},{id:"vo",type:"probe",x:575,y:120,props:{}}],
     wires:[{from:"vi.p",to:"g1.g",color:"#94a3b8"},{from:"vi.p",to:"c1.a",color:"#a78bfa"},{from:"c1.b",to:"d1.k",color:"#38bdf8"},{from:"vi.n",to:"d1.a",color:"#f472b6"},{from:"c1.b",to:"d2.a",color:"#38bdf8"},{from:"c1.b",to:"c3.a",color:"#38bdf8"},{from:"d2.k",to:"c2.a",color:"#fbbf24"},{from:"vi.n",to:"c2.b",color:"#f472b6"},{from:"d2.k",to:"d3.a",color:"#fbbf24"},{from:"c3.b",to:"d3.k",color:"#34d399"},{from:"d3.k",to:"vo.in",color:"#34d399"},{from:"d3.k",to:"rl.a",color:"#34d399"},{from:"rl.b",to:"g1.g",color:"#94a3b8"}]
   },
   // Half-wave quadrupler: the tripler plus C4 and D4; Vo = 4Vm across C2 + C4, ground at vi.n.
   // RL goes from the output to ground.
   quadrupler: {
-    comps:[{id:"vi",type:"ac_v",x:25,y:190,props:{vp:5,freq:50}},{id:"g1",type:"gnd",x:40,y:380,props:{}},{id:"c1",type:"cap",x:150,y:90,props:{c:22}},{id:"d1",type:"diode",x:150,y:300,props:{vf:0}},{id:"d2",type:"diode",x:270,y:190,props:{vf:0}},{id:"c2",type:"cap",x:270,y:380,props:{c:22}},{id:"c3",type:"cap",x:270,y:40,props:{c:22}},{id:"d3",type:"diode",x:390,y:190,props:{vf:0}},{id:"d4",type:"diode",x:470,y:280,props:{vf:0}},{id:"c4",type:"cap",x:410,y:380,props:{c:22}},{id:"rl",type:"res",x:560,y:410,props:{r:1000000}},{id:"vo",type:"probe",x:580,y:330,props:{}}],
+    comps:[{id:"vi",type:"ac_v",x:25,y:190,props:{vp:5,freq:50}},{id:"g1",type:"gnd",x:40,y:380,props:{}},{id:"c1",type:"cap",x:150,y:90,props:{c:22}},{id:"d1",type:"diode",x:150,y:300,props:{vf:0}},{id:"d2",type:"diode",x:270,y:190,props:{vf:0}},{id:"c2",type:"cap",x:270,y:380,props:{c:22}},{id:"c3",type:"cap",x:270,y:40,props:{c:22}},{id:"d3",type:"diode",x:390,y:190,props:{vf:0}},{id:"d4",type:"diode",x:470,y:280,props:{vf:0}},{id:"c4",type:"cap",x:410,y:380,props:{c:22}},{id:"rl",type:"res",x:560,y:410,props:{r:56000}},{id:"vo",type:"probe",x:580,y:330,props:{}}],
     wires:[{from:"vi.n",to:"g1.g",color:"#94a3b8"},{from:"vi.p",to:"c1.a",color:"#a78bfa"},{from:"c1.b",to:"d1.k",color:"#38bdf8"},{from:"vi.n",to:"d1.a",color:"#94a3b8"},{from:"c1.b",to:"d2.a",color:"#38bdf8"},{from:"c1.b",to:"c3.a",color:"#38bdf8"},{from:"d2.k",to:"c2.a",color:"#fbbf24"},{from:"vi.n",to:"c2.b",color:"#94a3b8"},{from:"d2.k",to:"d3.a",color:"#fbbf24"},{from:"c3.b",to:"d3.k",color:"#34d399"},{from:"d3.k",to:"d4.a",color:"#34d399"},{from:"d2.k",to:"c4.a",color:"#fbbf24"},{from:"d4.k",to:"c4.b",color:"#f472b6"},{from:"d4.k",to:"vo.in",color:"#f472b6"},{from:"d4.k",to:"rl.a",color:"#f472b6"},{from:"rl.b",to:"g1.g",color:"#94a3b8"}]
   },
  

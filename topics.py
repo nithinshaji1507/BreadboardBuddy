@@ -144,6 +144,8 @@ TOPICS = [
             {"id": "clamp_neg_pbias", "label": "5. Negative Clamper with Positive Bias (+VB)"},
             {"id": "clamp_neg_nbias", "label": "6. Negative Clamper with Negative Bias (-VB)"},
         ],
+        # New parts on "Build it yourself" match the presets: RL = 100 kΩ gives the flat clamp.
+        "part_defaults": {"res": {"r": 100000}},
         "quiz": [
             {"q": "Which component stores the DC shift voltage in a clamper circuit?",
              "options": ["Load Resistor RL", "Series Capacitor C", "Vo Probe", "Ground"], "ans": 1,
@@ -173,9 +175,10 @@ TOPICS = [
             "On the positive half-cycle, Vi adds to VC1 to charge C2 to 2×Vm through D2.",
             "Tripler: D3 charges C3 to 2Vm, and Vo is taken across C1 + C3 = Vm + 2Vm = 3Vm.",
             "Quadrupler: D4 charges C4 to 2Vm, and Vo is taken across C2 + C4 = 2Vm + 2Vm = 4Vm.",
-            "The presets show the ideal textbook result: ideal diodes (Vf = 0 V) and a very light load (RL = 1 MΩ). With Vi = 5 V peak, Vo sits flat at about 10 V (doubler), 15 V (tripler) and 20 V (quadrupler): exactly n × Vm.",
-            "Real silicon diodes drop about 0.7 V each. Click each diode and set Vf = 0.7 V: Vo falls to n·Vm − n·0.7 V, about 8.6 V, 12.9 V and 17.1 V.",
-            "Now set RL to 22 kΩ, a real load. RL drains the capacitors between peaks, so Vo sags further below n·Vm and gets a small sawtooth ripple. The quadrupler drops to about 12 to 14 V, because the load current has to pass through every stage. Lower RL or C and the ripple and sag grow.",
+            "The presets use ideal diodes (Vf = 0 V) with a real load RL across Vo. With Vi = 5 V peak at 50 Hz and 22 µF, Vo sits close to n × Vm: about 8.5 to 9.2 V (doubler, ideal 10 V), 13.6 to 14.3 V (tripler, ideal 15 V) and 17.4 to 18.1 V (quadrupler, ideal 20 V).",
+            "Why the small sawtooth? RL drains the capacitors a little between peaks (that is the ripple), and every peak tops them up again. The green dotted lines on the scope mark Vo max and Vo min.",
+            "Building your own on ✏️ Build it yourself? In this topic new parts start with the same values: AC source 5 V at 50 Hz, capacitors 22 µF, ideal diodes and RL = 47 kΩ, so your circuit behaves like the presets.",
+            "Experiment: set each diode's Vf to 0.7 V (real silicon diodes) and Vo drops by about 0.7 V per diode. Lower RL or C and the ripple and sag grow; raise them and Vo creeps up towards n·Vm.",
             "Toggle 📐 Circuit diagram to see each multiplier in the textbook zig-zag layout.",
         ],
         "formula": "Ideal: Vout = n·Vm for n = 2, 3, 4   |   Silicon diodes, no load: Vout ≈ n·Vm − n·(0.7 V)   |   With load RL: Vout sags and ripples (doubler ripple ≈ I_load / (f·C); more stages ripple more)",
@@ -184,6 +187,8 @@ TOPICS = [
             {"id": "tripler", "label": "2. Half-Wave Voltage Tripler (3×Vm)"},
             {"id": "quadrupler", "label": "3. Half-Wave Voltage Quadrupler (4×Vm)"},
         ],
+        # New parts on "Build it yourself" get the same values as the presets (RL 47 kΩ suits all three).
+        "part_defaults": {"ac_v": {"vp": 5, "freq": 50}, "cap": {"c": 22}, "diode": {"vf": 0}, "res": {"r": 47000}},
         "quiz": [
             {"q": "With a 5 V peak AC input, an ideal voltage tripler produces roughly:",
              "options": ["5 V DC", "10 V DC", "15 V DC", "20 V DC"], "ans": 2,

@@ -28,8 +28,10 @@ Interactive electronics teaching website for first-year engineering students
 - Lab values for clippers/clampers: 1000 Hz, R = 1 kΩ, C = 1 µF, Vi = 5 V peak.
 - Exception: clamper presets use RL = 100 kΩ (RC ≫ T) so freshers see the ideal flat clamp;
   the topic steps tell students to set RL = 1 kΩ to see the tilted lab-CRO waveform.
-- Voltage-multiplier presets are ideal too: diodes Vf = 0 V (allowed by engine.js) and RL = 1 MΩ, so
-  Vo ≈ n·Vm (10/15/20 V). Steps tell students to set Vf = 0.7 V and RL = 22 kΩ to see a real circuit.
+- Voltage-multiplier presets: ideal diodes (Vf = 0 V, allowed by engine.js), 22 µF, 50 Hz and a real load
+  (RL 10k / 47k / 56k), so Vo sits near n·Vm (≈ 9 / 14 / 18 V) and still shows a visible ripple.
+- Topics can set "part_defaults" (topics.py) so parts placed in "Build it yourself" match the presets
+  (multipliers: 50 Hz, 22 µF, Vf 0, RL 47 kΩ; clampers: RL 100 kΩ).
 - Ctrl+R rotates the selected part 90°; Ctrl+Shift+R reverses polarity (diode, LED, zener, cap, battery).
 - De Morgan naming: 1st theorem (X+Y)' = X'Y', 2nd theorem (XY)' = X'+Y'.
 - Derivations follow the ALL ABOUT ELECTRONICS videos (half/full adder, subtractors, parity).

@@ -271,10 +271,25 @@ function loadPresetInto(targetMode, presetKey) {
   }
 }
  
+/* Props for a newly placed part: the part's defaults, overridden by the current topic's
+   part_defaults (topics.py). The multiplier topic gives 50 Hz, 22 µF, ideal diodes and a 47 kΩ load,
+   so a circuit built by hand behaves like the presets. */
+function partDefaults(type) {
+  const topic = state.topics.find(t => t.id === state.topicId);
+  const extra = (topic && topic.part_defaults && topic.part_defaults[type]) || {};
+  return { ...JSON.parse(JSON.stringify(COMP_DEFS[type].props)), ...extra };
+}
+
+// true while the sandbox still holds only the starter parts (AC source, probe, ground)
+function sandboxIsBlank() {
+  const sb = state.boards.sandbox;
+  return sb.comps.length === 3 && sb.wires.length === 1 && sb.comps.every(c => c.id.endsWith("_user"));
+}
+
 function initBlankSandbox() {
   state.boards.sandbox = {
     comps: [
-      { id: "vi_user", type: "ac_v", x: 45, y: 150, props: { vp: 5, freq: 1000 } },
+      { id: "vi_user", type: "ac_v", x: 45, y: 150, props: partDefaults("ac_v") },
       { id: "vo_user", type: "probe", x: 520, y: 120, props: {} },
       { id: "gnd_user", type: "gnd", x: 260, y: 330, props: {} },
     ],
@@ -316,7 +331,7 @@ function addComponentAt(type, x, y) {
   const clampedY = Math.max(20, Math.min(380, Math.round(y / 10) * 10));
   comps.push({
     id, type, x: clampedX, y: clampedY,
-    props: JSON.parse(JSON.stringify(COMP_DEFS[type].props)),
+    props: partDefaults(type),
   });
   state.selectedCompId = id;
   runCircuitSolver();
@@ -671,6 +686,7 @@ function selectTopic(id) {
     state.boardMode = "reference";
     state.labView = defaultLabView(topic);
     loadPresetInto("reference", state.variantId);
+    if (sandboxIsBlank()) initBlankSandbox();   // starter AC source picks up this topic's frequency
   }
   renderAll();
 }

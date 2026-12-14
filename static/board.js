@@ -53,8 +53,13 @@ function runCircuitSolver() {
  
   // Settled time-domain waveform for AC circuits, computed once per edit.
   const wave = ac && faults.length === 0 ? simulateSteady(nl, freq, vp) : null;
- 
-  state.simResult = { nl, V, faults, warnings, ledStatuses, wave, vp, freq };
+
+  // With a transformer, the scope's input trace shows the secondary (what the circuit actually gets)
+  const xf = comps.find(c => c.type === "xfmr");
+  const k = xf ? (Number(xf.props.vs) || 12) / (Number(xf.props.vp) || 230) : 1;
+  if (wave && xf) wave.vin = wave.vin.map(v => v * k);
+
+  state.simResult = { nl, V, faults, warnings, ledStatuses, wave, vp: vp * k, freq, viLabel: xf ? "Vs (secondary)" : "" };
   renderBoard();
   renderScope();
 }
@@ -144,6 +149,15 @@ function renderComponentArt(c, def, sim, stroke, sw, isDark) {
           <line x1="50" y1="46" x2="62" y2="64" stroke="#94a3b8" stroke-width="3"/>
           <path d="M 32 16 A 20 20 0 1 1 32 54 Z" fill="#172a46" stroke="${stroke}" stroke-width="${sw}"/>
           <text x="44" y="38" text-anchor="middle" font-size="9" font-weight="800" fill="#f8fafc">2N2222</text>`;
+  } else if (c.type === "xfmr") {
+    const coil = (x, dir) => [0, 1, 2, 3].map(i => `<path d="M ${x} ${22 + i * 10} a 6 5 0 0 ${dir} 0 10" fill="none" stroke="#fbbf24" stroke-width="2.2"/>`).join("");
+    g += `<rect width="${def.w}" height="${def.h}" rx="7" fill="#172a46" stroke="${stroke}" stroke-width="${sw}"/>
+          <polyline points="4,16 30,16 30,22" fill="none" stroke="#94a3b8" stroke-width="2"/><polyline points="4,64 30,64 30,62" fill="none" stroke="#94a3b8" stroke-width="2"/>
+          <polyline points="100,16 74,16 74,22" fill="none" stroke="#94a3b8" stroke-width="2"/><polyline points="100,64 74,64 74,62" fill="none" stroke="#94a3b8" stroke-width="2"/>
+          ${coil(30, 1)}${coil(74, 0)}
+          <line x1="48" y1="20" x2="48" y2="64" stroke="#cbd5e1" stroke-width="2"/><line x1="56" y1="20" x2="56" y2="64" stroke="#cbd5e1" stroke-width="2"/>
+          <text x="52" y="13" text-anchor="middle" font-size="9" font-weight="800" fill="#f8fafc">${c.props.vp}V : ${c.props.vs}V</text>
+          <text x="52" y="76" text-anchor="middle" font-size="7.5" font-weight="700" fill="#93c5fd">STEP-DOWN</text>`;
   } else if (c.type === "reg78xx") {
     g += `<rect x="12" y="0" width="70" height="14" rx="2" fill="#cbd5e1" stroke="#64748b"/>
           <circle cx="47" cy="7" r="3.5" fill="#0f172a"/>
@@ -170,7 +184,7 @@ const PALETTE_WORDS = {
   dc_v: "battery supply dc voltage source", ac_v: "ac signal sine input source generator",
   gnd: "ground earth 0v", res: "resistor ohm", cap: "capacitor farad", ind: "inductor coil henry choke", diode: "diode 1n4007 rectifier",
   zener: "zener diode regulator", led: "led light lamp", sw: "switch spst button", probe: "probe scope output vo",
-  npn: "npn bjt transistor 2n2222", reg78xx: "regulator 7805 7809 7812 power ic",
+  npn: "npn bjt transistor 2n2222", xfmr: "transformer step down 230v 12v mains power supply", reg78xx: "regulator 7805 7809 7812 power ic",
   ic7400: "nand ic 74 chip", ic7402: "nor ic 74 chip", ic7404: "not inverter ic 74 chip",
   ic7408: "and ic 74 chip", ic7432: "or ic 74 chip", ic7486: "xor ic 74 chip", ic7483: "adder 4-bit ic 74 chip",
 };
@@ -544,6 +558,11 @@ function renderInspector() {
   }
   if (c.type === "zener") {
     fields += `<div class="insp-field"><label>Zener Voltage Vz (V)</label><input type="number" step="0.1" value="${c.props.vz}" onchange="updateProp('${c.id}','vz',+this.value)"></div>`;
+  }
+  if (c.type === "xfmr") {
+    fields += `<div class="insp-field"><label>Primary voltage (V rms)</label><input type="number" step="any" min="1" value="${c.props.vp}" onchange="updateProp('${c.id}','vp',+this.value)"></div>`;
+    fields += `<div class="insp-field"><label>Secondary voltage (V rms)</label><input type="number" step="any" min="0.1" value="${c.props.vs}" onchange="updateProp('${c.id}','vs',+this.value)"></div>`;
+    fields += `<p class="insp-note">Secondary peak = ${(Number(c.props.vs) * Math.SQRT2).toFixed(1)} V. Turns ratio N1 : N2 = ${(Number(c.props.vp) / Number(c.props.vs)).toFixed(1)} : 1.</p>`;
   }
   if (c.type === "reg78xx") {
     fields += `<div class="insp-field"><label>Regulator Model</label><select onchange="updateProp('${c.id}','model',this.value)">

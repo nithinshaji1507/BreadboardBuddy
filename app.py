@@ -427,7 +427,7 @@ Topic: {title} ({track} electronics)
 Summary: {summary}
 Key formula: {formula}
 What the student learned (lesson steps): {steps}
-Lab conventions: every AC circuit runs at 1000 Hz with Vi = 5 V peak; clippers/clampers use R = 1 kΩ, C = 1 µF; silicon diode drop 0.7 V. \
+Lab conventions: every AC circuit runs at 1000 Hz with Vi = 5 V peak, except the power supply (230 V, 50 Hz mains -> 230 V : 12 V transformer -> bridge -> 470 µF -> 7805); clippers/clampers use R = 1 kΩ, C = 1 µF; silicon diode drop 0.7 V. \
 The clamper presets use RL = 100 kΩ so the clamp is flat; with RL = 1 kΩ the top tilts. \
 De Morgan's 1st theorem is (X+Y)' = X'Y'; the 2nd theorem is (XY)' = X'+Y'. 74xx ICs: pin 14 = VCC, pin 7 = GND.
 

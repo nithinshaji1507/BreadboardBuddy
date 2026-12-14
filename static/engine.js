@@ -12,7 +12,9 @@
  *   capacitor       DC: open.  Transient: backward-Euler companion (G = C/dt)
  *   inductor        DC: short (wire).  Transient: backward-Euler companion (G = dt/L
  *                   in parallel with the coil current from the previous step)
- *   78xx regulator  ideal output at its rated voltage (with 2 V dropout)
+ *   78xx regulator  ideal output at its rated voltage (with 2 V dropout); the input draws
+ *                   the output current plus 5 mA, so a filter capacitor before it shows ripple
+ *   transformer     ideal: Vs = Vp × (vs / vp) between S1 and S2, isolated from the primary
  *   74xx logic      digital outputs driven to 0.1 V / 4.8 V with a 20 Ω drive
  *   NPN BJT         piecewise linear: off / active (Ic = beta·Ib) / saturated (Vce = 0.2 V)
  *
@@ -217,6 +219,17 @@ function assemble(nl, V, ctx) {
         const vin = vAt(N.in) - vAt(N.gnd);
         const vout = vin >= target + 2 ? target : Math.max(0, vin - 2);
         stampG(N.out, N.gnd, 500); stampI(N.out, N.gnd, 500 * vout);
+        // the input supplies the load current plus about 5 mA for the IC itself
+        const iout = Math.max(0, 500 * (vout - (vAt(N.out) - vAt(N.gnd))));
+        if (vin > 0.5) stampI(N.gnd, N.in, Math.min(iout + 0.005, vin * 0.05));
+        break;
+      }
+      case "xfmr": {
+        // Norton form of an ideal voltage-controlled source: V(S1) − V(S2) = n · (V(P1) − V(P2))
+        const ratio = (Number(P.vs) || 12) / (Number(P.vp) || 230);
+        stampG(N.s1, N.s2, ENGINE.GS);
+        stampVCCS(N.s2, N.s1, N.p1, N.p2, ENGINE.GS * ratio, 0);
+        stampG(N.s2, -1, 1e-6);   // 1 MΩ: gives the isolated secondary a reference
         break;
       }
       default:

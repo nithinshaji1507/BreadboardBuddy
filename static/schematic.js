@@ -353,27 +353,51 @@
     wheatstone(d) { return bridge(d, 0); },
     wheatstone_led(d) { return bridge(d, 1); },
     wheatstone_2led(d) { return bridge(d, 2); },
+    // Power supply from the class notes: mains -> step-down transformer -> bridge -> filter -> 7805 -> RL
     regulator_7805(d) {
-      const top = 90, bot = 270;
-      d.bat([70, top], [70, bot], ["Vin", fmtV(prop("v1", "v", 9))], -1);
-      d.gnd([70, bot]);
-      d.wire([70, top], [190, top]);
-      d.box(190, top - 26, 110, 52, prop("reg1", "model", "7805"), "regulator");
-      d.text(198, top - 32, "IN (1)", "sc-pin", "start");
-      d.text(292, top - 32, "OUT (3)", "sc-pin", "end");
-      d.wire([245, top + 26], [245, bot]);
-      d.text(252, top + 44, "GND (2)", "sc-pin", "start");
-      d.dot([245, bot]);
-      d.wire([300, top], [440, top]);
-      d.dot([370, top]);
-      d.wire([370, top], [370, 120]);
-      d.res([370, 120], [370, 190], ["R", fmtR(prop("r1", "r", 330))]);
-      led(d, [370, 190], [370, bot], "led1");
-      d.dot([370, bot]);
-      d.wire([70, bot], [560, bot]);
-      d.wire([440, top], [560, top]);
-      d.outPort(560, top, bot, "5 V");
-      return "The 7805 holds its output at 5 V for any input from about 7 V to 25 V.";
+      const bot = 285, rail = 170;
+      const vs = prop("t1", "vs", 12), vpri = prop("t1", "vp", 230);
+      d.ac([60, 110], [60, 230], [`${vpri} V`, `${prop("vi", "freq", 50)} Hz`]);
+      // transformer: primary coil x = 100, iron core, secondary coil x = 136
+      const coil = (x, sweep) => {
+        let path = `M${x},130`;
+        for (let i = 1; i <= 4; i++) path += ` A10,10 0 0 ${sweep} ${x},${130 + i * 20}`;
+        d.g.push(`<path class="sc-part" d="${path}"/>`);
+      };
+      d.wire([60, 110], [100, 110], [100, 130]); d.wire([60, 230], [100, 230], [100, 210]);
+      coil(100, 1); coil(136, 0);
+      d.g.push(`<line class="sc-part" x1="114" y1="124" x2="114" y2="216"/><line class="sc-part" x1="122" y1="124" x2="122" y2="216"/>`);
+      d.text(118, 98, `${vpri} V : ${vs} V`, "sc-sub");
+      d.text(118, 250, "step-down", "sc-sub");
+      // bridge rectifier: left vertex L to ground, right vertex R is +
+      const L = [175, rail], T = [220, 120], R = [265, rail], B = [220, 220];
+      d.wire([136, 130], [136, T[1]], T); d.wire([136, 210], [136, B[1]], B);
+      d.diode(L, T, ["D1"], -1); d.diode(T, R, ["D4"]);
+      d.diode(L, B, ["D2"], -1); d.diode(B, R, ["D3"]);
+      [L, T, R, B].forEach(p => d.dot(p));
+      d.text(220, 174, "bridge", "sc-sub");
+      // L goes down to ground, hopping over the wire to B
+      d.wire(L, [L[0], B[1] - 7]);
+      d.g.push(`<path class="sc-w" d="M${L[0]},${B[1] - 7} A7,7 0 0 1 ${L[0]},${B[1] + 7}"/>`);
+      d.wire([L[0], B[1] + 7], [L[0], bot]);
+      // filter, regulator, output
+      d.wire(R, [415, rail]);
+      d.cap([300, rail], [300, bot], ["C1", fmtC(prop("c1", "c", 470))]);
+      d.cap([375, rail], [375, bot], ["C2", fmtC(prop("c2", "c", 0.1))]);
+      d.dot([300, rail]); d.dot([375, rail]);
+      d.box(415, rail - 26, 80, 52, prop("reg1", "model", "7805"), "regulator");
+      d.text(421, rail - 32, "IN", "sc-pin", "start"); d.text(489, rail - 32, "OUT", "sc-pin", "end");
+      d.wire([455, rail + 26], [455, bot]); d.text(461, rail + 42, "GND", "sc-pin", "start");
+      d.wire([495, rail], [575, rail]);
+      d.cap([520, rail], [520, bot], ["C3", fmtC(prop("c3", "c", 0.1))]);
+      d.res([575, rail], [575, bot], ["RL", fmtR(prop("rl", "r", 1000))]);
+      d.dot([520, rail]);
+      d.wire([L[0], bot], [575, bot]);
+      [300, 375, 455, 520].forEach(x => d.dot([x, bot]));
+      d.gnd([L[0], bot]);
+      d.text(560, rail - 12, "Vo = 5 V", "sc-out");
+      const dc = (vs * Math.SQRT2 - 1.4).toFixed(1);
+      return { note: `Bridge output smoothed by C1 to about ${dc} V DC; the 7805 holds Vo at a steady 5 V.`, h: 350 };
     },
     bjt_amp(d) {
       const vcc = 60, bot = 280;
@@ -693,7 +717,7 @@
      2. Anything else (transistors, ICs, bridges...) is drawn as a schematic of the board itself:
         every part becomes its symbol at the same place and angle, joined by the same wires. */
   const TWO_PIN = { res: ["a", "b"], cap: ["a", "b"], ind: ["a", "b"], diode: ["a", "k"], zener: ["a", "k"], led: ["a", "k"], sw: ["a", "b"], dc_v: ["p", "n"] };
-  const PREFIX = { res: "R", cap: "C", ind: "L", diode: "D", zener: "Z", led: "LED", sw: "S", dc_v: "VB", npn: "Q", reg78xx: "U", probe: "Vo" };
+  const PREFIX = { res: "R", cap: "C", ind: "L", diode: "D", zener: "Z", led: "LED", sw: "S", dc_v: "VB", npn: "Q", reg78xx: "U", xfmr: "TR", probe: "Vo" };
  
   function nets(comps, wires) {
     const parent = {};
@@ -890,6 +914,17 @@
         + `<polyline class="sc-part" points="${x - 8},${y + 5} ${E.dx},${E.dy - 12} ${E.dx},${E.dy}"/>`
         + `<polygon class="sc-fill" points="${E.dx},${E.dy - 12} ${E.dx - 10},${E.dy - 15} ${E.dx - 5},${E.dy - 21}"/>`
         + T(x - 24, y - 24, nm, "sc-lbl") + T(B.dx + 6, B.dy - 5, "B", "sc-pin") + T(C.dx + 8, C.dy + 6, "C", "sc-pin", "start") + T(E.dx + 8, E.dy, "E", "sc-pin", "start");
+    } else if (c.type === "xfmr") {
+      // two coils facing an iron core, leads to P1/P2 (left) and S1/S2 (right)
+      const coil = (x, sweep) => {
+        let path = `M${x},22`;
+        for (let i = 1; i <= 4; i++) path += ` A6,6 0 0 ${sweep} ${x},${22 + i * 9}`;
+        return `<path class="sc-part" d="${path}"/>`;
+      };
+      g += `<polyline class="sc-w" points="4,16 34,16 34,22"/><polyline class="sc-w" points="4,64 34,64 34,58"/>`
+        + `<polyline class="sc-w" points="100,16 70,16 70,22"/><polyline class="sc-w" points="100,64 70,64 70,58"/>`
+        + coil(34, 1) + coil(70, 0) + L(48, 20, 48, 60, "sc-part") + L(56, 20, 56, 60, "sc-part")
+        + T(52, 10, `${nm} ${v.vp} V : ${v.vs} V`, "sc-sub") + T(52, 76, "transformer", "sc-sub");
     } else {
       // regulator and 74xx ICs: a labelled box with numbered pins
       g += `<rect class="sc-box" x="2" y="10" width="${def.w - 4}" height="${def.h - 20}" rx="5"/>`

@@ -242,12 +242,12 @@ function renderScope() {
   ctx.font = "700 12px system-ui, -apple-system, Segoe UI, Roboto, sans-serif";
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  drawLegendItem(ctx, padL + 8, 11, SCOPE_STYLE.vin, "Vi (input)", true);
+  drawLegendItem(ctx, padL + 8, 11, SCOPE_STYLE.vin, sim.viLabel || "Vi (input)", true);
   drawLegendItem(ctx, padL + 118, 11, SCOPE_STYLE.vout, "Vo (output)", false);
  
   // readout
   $("scopeReadout").textContent =
-    `f = ${freq} Hz  |  T = ${scopeFormatMs(periodMs)}  |  Vo: max ${scopeFormatVolts(vmax)}, min ${scopeFormatVolts(vmin)}  |  Vi ±${vp.toFixed(1)} V`;
+    `f = ${freq} Hz  |  T = ${scopeFormatMs(periodMs)}  |  Vo: max ${scopeFormatVolts(vmax)}, min ${scopeFormatVolts(vmin)}  |  ${sim.viLabel ? "Vs" : "Vi"} ±${vp.toFixed(1)} V`;
   if (cycles > plotW / 6) {
     ctx.fillStyle = "#fbbf24"; ctx.textAlign = "right"; ctx.textBaseline = "top";
     ctx.font = "600 11px system-ui, sans-serif";

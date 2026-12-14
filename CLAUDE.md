@@ -34,6 +34,9 @@ Interactive electronics teaching website for first-year engineering students
 - RLC band-pass/band-stop presets: L = 25.33 mH, C = 1 µF (f0 = 1000 Hz); series R = 50 Ω, parallel R = 500 Ω
   (Q ≈ 3, BW ≈ 315 Hz). Formulas follow the class notes: series BW = R/(2πL), Q = (1/R)√(L/C);
   parallel BW = 1/(2πRC), Q = R√(C/L); f0 = √(f1·f2).
+- Power supply preset (voltage-regulator topic, from the class notes): 230 V rms mains (325 V peak, 50 Hz, the
+  only AC preset not at 1000 Hz) -> ideal 230 V : 12 V transformer (xfmr part) -> bridge D1-D4 -> C1 470 µF ->
+  C2 0.1 µF -> 7805 -> C3 0.1 µF -> RL 1 kΩ. With a transformer the scope's input trace shows the secondary (Vs).
 - Exception: clamper presets use RL = 100 kΩ (RC ≫ T) so freshers see the ideal flat clamp;
   the topic steps tell students to set RL = 1 kΩ to see the tilted lab-CRO waveform.
 - Voltage-multiplier presets: ideal diodes (Vf = 0 V, allowed by engine.js), C = 1 µF and a real load

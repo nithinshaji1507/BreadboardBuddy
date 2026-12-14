@@ -13,6 +13,8 @@ const COMP_DEFS = {
   diode:  { name:"Diode", key:"D", cat:"Semiconductors", w:86, h:42, props:{ vf:0.7 }, pins:[{id:"a",label:"A",dx:4,dy:21},{id:"k",label:"K",dx:82,dy:21}] },
   zener:  { name:"Zener", key:"Z", cat:"Semiconductors", w:86, h:42, props:{ vz:5.1 }, pins:[{id:"a",label:"A",dx:4,dy:21},{id:"k",label:"K",dx:82,dy:21}] },
   npn:    { name:"NPN BJT", key:"T", cat:"Semiconductors", w:78, h:70, props:{ beta:100 }, pins:[{id:"b",label:"B",dx:4,dy:35},{id:"c",label:"C",dx:62,dy:6},{id:"e",label:"E",dx:62,dy:64}] },
+  // ideal step-down transformer: vp and vs are the rated primary and secondary voltages (V rms)
+  xfmr:   { name:"Transformer", key:"X", cat:"Power ICs", w:104, h:80, props:{ vp:230, vs:12 }, pins:[{id:"p1",label:"P1",dx:4,dy:16},{id:"p2",label:"P2",dx:4,dy:64},{id:"s1",label:"S1",dx:100,dy:16},{id:"s2",label:"S2",dx:100,dy:64}] },
   reg78xx:{ name:"78xx Reg", key:"8", cat:"Power ICs", w:94, h:68, props:{ model:"7805" }, pins:[{id:"in",label:"1:IN",dx:4,dy:22},{id:"gnd",label:"2:GND",dx:47,dy:64},{id:"out",label:"3:OUT",dx:90,dy:22}] },
   ic7400: { name:"7400 NAND", key:"1", cat:"74xx Logic ICs", w:152, h:78, props:{ part:"7400" }, pins:[
     {id:"p1",label:"1:1A",dx:14,dy:74},{id:"p2",label:"2:1B",dx:35,dy:74},{id:"p3",label:"3:1Y",dx:56,dy:74,out:true},
@@ -213,9 +215,11 @@ const PRESETS = {
     wires:[{from:"vi.n",to:"g1.g",color:"#94a3b8"},{from:"vi.p",to:"c1.a",color:"#a78bfa"},{from:"c1.b",to:"d1.k",color:"#38bdf8"},{from:"vi.n",to:"d1.a",color:"#94a3b8"},{from:"c1.b",to:"d2.a",color:"#38bdf8"},{from:"c1.b",to:"c3.a",color:"#38bdf8"},{from:"d2.k",to:"c2.a",color:"#fbbf24"},{from:"vi.n",to:"c2.b",color:"#94a3b8"},{from:"d2.k",to:"d3.a",color:"#fbbf24"},{from:"c3.b",to:"d3.k",color:"#34d399"},{from:"d3.k",to:"d4.a",color:"#34d399"},{from:"d2.k",to:"c4.a",color:"#fbbf24"},{from:"d4.k",to:"c4.b",color:"#f472b6"},{from:"d4.k",to:"vo.in",color:"#f472b6"},{from:"d4.k",to:"rl.a",color:"#f472b6"},{from:"rl.b",to:"g1.g",color:"#94a3b8"}]
   },
  
+  // Power supply (class notes): 230 V rms mains -> 230 V : 12 V step-down transformer -> bridge D1-D4
+  // -> 470 µF filter -> 0.1 µF -> 7805 -> 0.1 µF -> RL. Mains runs at 50 Hz, the one exception to 1000 Hz.
   regulator_7805: {
-    comps:[{id:"v1",type:"dc_v",x:40,y:130,props:{v:9}},{id:"reg1",type:"reg78xx",x:190,y:120,props:{model:"7805"}},{id:"r1",type:"res",x:350,y:115,props:{r:330}},{id:"led1",type:"led",x:470,y:112,props:{color:"#22c55e"}},{id:"vo",type:"probe",x:470,y:185,props:{}},{id:"g1",type:"gnd",x:260,y:270,props:{}}],
-    wires:[{from:"v1.p",to:"reg1.in",color:"#f87171"},{from:"reg1.out",to:"r1.a",color:"#34d399"},{from:"reg1.out",to:"vo.in",color:"#34d399"},{from:"r1.b",to:"led1.a",color:"#38bdf8"},{from:"led1.k",to:"g1.g",color:"#94a3b8"},{from:"reg1.gnd",to:"g1.g",color:"#94a3b8"},{from:"v1.n",to:"g1.g",color:"#94a3b8"}]
+    comps:[{id:"vi",type:"ac_v",x:10,y:160,props:{vp:325,freq:50}},{id:"t1",type:"xfmr",x:120,y:140,props:{vp:230,vs:12}},{id:"d1",type:"diode",x:250,y:80,props:{vf:0.7}},{id:"d4",type:"diode",x:360,y:80,props:{vf:0.7}},{id:"d2",type:"diode",x:250,y:250,props:{vf:0.7}},{id:"d3",type:"diode",x:360,y:250,props:{vf:0.7}},{id:"c1",type:"cap",x:465,y:150,props:{c:470}},{id:"c2",type:"cap",x:465,y:230,props:{c:0.1}},{id:"reg1",type:"reg78xx",x:560,y:40,props:{model:"7805"}},{id:"c3",type:"cap",x:580,y:150,props:{c:0.1}},{id:"rl",type:"res",x:580,y:230,props:{r:1000}},{id:"vo",type:"probe",x:590,y:300,props:{}},{id:"g1",type:"gnd",x:470,y:390,props:{}}],
+    wires:[{from:"vi.p",to:"t1.p1",color:"#a78bfa"},{from:"vi.n",to:"t1.p2",color:"#94a3b8"},{from:"vi.n",to:"g1.g",color:"#94a3b8"},{from:"t1.s1",to:"d1.k",color:"#fbbf24"},{from:"d1.k",to:"d4.a",color:"#fbbf24"},{from:"t1.s2",to:"d2.k",color:"#38bdf8"},{from:"d2.k",to:"d3.a",color:"#38bdf8"},{from:"d1.a",to:"d2.a",color:"#94a3b8"},{from:"d2.a",to:"g1.g",color:"#94a3b8"},{from:"d4.k",to:"d3.k",color:"#f87171"},{from:"d4.k",to:"c1.a",color:"#f87171"},{from:"c1.a",to:"c2.a",color:"#f87171"},{from:"c1.a",to:"reg1.in",color:"#f87171"},{from:"c1.b",to:"g1.g",color:"#94a3b8"},{from:"c2.b",to:"g1.g",color:"#94a3b8"},{from:"reg1.gnd",to:"g1.g",color:"#94a3b8"},{from:"reg1.out",to:"c3.a",color:"#34d399"},{from:"reg1.out",to:"rl.a",color:"#34d399"},{from:"reg1.out",to:"vo.in",color:"#34d399"},{from:"c3.b",to:"g1.g",color:"#94a3b8"},{from:"rl.b",to:"g1.g",color:"#94a3b8"}]
   },
   // RC filters: R = 1 kΩ, C = 0.159 µF gives fc = 1/(2πRC) ≈ 1 kHz, the same as the 1 kHz input,
   // so Vout = 0.707 × 5 V ≈ 3.54 V, matching the RL presets.

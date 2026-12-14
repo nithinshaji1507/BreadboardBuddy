@@ -1,13 +1,13 @@
-"""BreadboardBuddy - Tinkercad/LTspice-style electronics lab with an AI tutor and quizzes."""
+"""BreadboardBuddy - Tinkercad/LTspice-style electronics lab with an AI tutor and quizzes.
+
+The site stores no user data: no accounts, no progress, no quiz scores, no database."""
  
 import json
 import logging
 import os
-import re
-import sqlite3
+import random
 import urllib.error
 import urllib.request
-from contextlib import contextmanager
  
 from flask import Flask, Response, jsonify, request, stream_with_context
  
@@ -38,8 +38,6 @@ app = Flask(__name__, static_folder=os.path.join(BASE_DIR, "static"), static_url
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("breadboardbuddy")
  
-DB_PATH = os.environ.get("DB_PATH", os.path.join(BASE_DIR, "electronics_hub.db"))
-SID_RE = re.compile(r"^[A-Za-z0-9_\-]{1,40}$")
 MAX_MESSAGE_CHARS = 4000
 MAX_HISTORY = 24          # earlier messages sent back to the model, so it remembers the conversation
 MAX_CTX_ITEMS = 80
@@ -48,59 +46,9 @@ ANTHROPIC_MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-sonnet-5-5")
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
  
  
-# ---------------------------------------------------------------- database
-@contextmanager
-def db():
-    """Open a connection, commit on success, roll back on error, always close."""
-    conn = sqlite3.connect(DB_PATH, timeout=10)
-    conn.row_factory = sqlite3.Row
-    try:
-        yield conn
-        conn.commit()
-    except Exception:
-        conn.rollback()
-        raise
-    finally:
-        conn.close()
- 
- 
-def init_db():
-    with db() as conn:
-        conn.executescript(
-            """
-            CREATE TABLE IF NOT EXISTS progress (
-                student_id TEXT NOT NULL,
-                topic_id TEXT NOT NULL,
-                completed INTEGER NOT NULL DEFAULT 0,
-                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                PRIMARY KEY (student_id, topic_id)
-            );
-            CREATE TABLE IF NOT EXISTS quiz_scores (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                student_id TEXT NOT NULL,
-                topic_id TEXT NOT NULL,
-                score INTEGER NOT NULL,
-                total INTEGER NOT NULL,
-                submitted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            );
-            """
-        )
- 
- 
-# Run at import time so it also works under gunicorn / other WSGI servers.
-init_db()
- 
- 
 # ---------------------------------------------------------------- helpers
 def json_body():
     return request.get_json(silent=True) or {}
- 
- 
-def valid_student(raw):
-    sid = str(raw or "").strip() or "BIT_ECE_01"
-    if not SID_RE.match(sid):
-        return None
-    return sid
  
  
 def bad(msg, code=400):
@@ -115,73 +63,6 @@ def as_list(v, limit=MAX_CTX_ITEMS):
 @app.route("/api/topics")
 def api_topics():
     return jsonify(TOPICS)
- 
- 
-@app.route("/api/progress/<student_id>", methods=["GET", "POST"])
-def api_progress(student_id):
-    sid = valid_student(student_id)
-    if sid is None:
-        return bad("Invalid student ID")
- 
-    if request.method == "POST":
-        data = json_body()
-        topic_id = data.get("topic_id", "")
-        if topic_id not in TOPIC_BY_ID:
-            return bad("Unknown topic")
-        completed = 1 if data.get("completed") else 0
-        with db() as conn:
-            conn.execute(
-                """
-                INSERT INTO progress (student_id, topic_id, completed, updated_at)
-                VALUES (?, ?, ?, CURRENT_TIMESTAMP)
-                ON CONFLICT(student_id, topic_id) DO UPDATE SET
-                    completed = excluded.completed,
-                    updated_at = CURRENT_TIMESTAMP
-                """,
-                (sid, topic_id, completed),
-            )
-        return jsonify({"ok": True})
- 
-    with db() as conn:
-        rows = conn.execute(
-            "SELECT topic_id, completed FROM progress WHERE student_id = ?", (sid,)
-        ).fetchall()
-    return jsonify({r["topic_id"]: bool(r["completed"]) for r in rows})
- 
- 
-@app.route("/api/quiz/<student_id>", methods=["GET", "POST"])
-def api_quiz(student_id):
-    sid = valid_student(student_id)
-    if sid is None:
-        return bad("Invalid student ID")
- 
-    if request.method == "POST":
-        data = json_body()
-        topic_id = data.get("topic_id", "")
-        topic = TOPIC_BY_ID.get(topic_id)
-        if topic is None:
-            return bad("Unknown topic")
-        try:
-            score = int(data.get("score", 0))
-            total = int(data.get("total", 0))
-        except (TypeError, ValueError):
-            return bad("Score and total must be integers")
-        if total <= 0 or not (0 <= score <= total):
-            return bad("Score out of range")
-        with db() as conn:
-            conn.execute(
-                "INSERT INTO quiz_scores (student_id, topic_id, score, total) VALUES (?, ?, ?, ?)",
-                (sid, topic_id, score, total),
-            )
-        return jsonify({"ok": True})
- 
-    with db() as conn:
-        rows = conn.execute(
-            "SELECT topic_id, score, total, submitted_at FROM quiz_scores "
-            "WHERE student_id = ? ORDER BY id DESC LIMIT 30",
-            (sid,),
-        ).fetchall()
-    return jsonify([dict(r) for r in rows])
  
  
 # ---------------------------------------------------------------- tutor: which AI to use
@@ -319,9 +200,9 @@ def sse_events(resp):
             continue
  
  
-def stream_claude(key, model, system, msgs):
+def stream_claude(key, model, system, msgs, max_tokens=2000):
     payload = json.dumps({
-        "model": model, "max_tokens": 2000, "system": system, "messages": msgs, "stream": True,
+        "model": model, "max_tokens": max_tokens, "system": system, "messages": msgs, "stream": True,
     }).encode("utf-8")
     req = urllib.request.Request(
         "https://api.anthropic.com/v1/messages", data=payload,
@@ -335,13 +216,13 @@ def stream_claude(key, model, system, msgs):
                 raise RuntimeError(ev.get("error", {}).get("message", "Claude returned an error"))
  
  
-def stream_gemini(key, model, system, msgs):
+def stream_gemini(key, model, system, msgs, max_tokens=2000):
     contents = [{"role": "model" if m["role"] == "assistant" else "user", "parts": [{"text": m["content"]}]}
                 for m in msgs]
     payload = json.dumps({
         "systemInstruction": {"parts": [{"text": system}]},
         "contents": contents,
-        "generationConfig": {"temperature": 0.5, "maxOutputTokens": 2000},
+        "generationConfig": {"temperature": 0.5, "maxOutputTokens": max_tokens},
     }).encode("utf-8")
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:streamGenerateContent?alt=sse"
     req = urllib.request.Request(url, data=payload,
@@ -468,6 +349,109 @@ def api_chat():
                     headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
  
  
+# ---------------------------------------------------------------- quiz: fresh questions from the AI
+QUIZ_PROMPT = """You write multiple-choice quiz questions for BreadboardBuddy, an electronics website for \
+first-year engineering students in India. Write in plain language; explain any term a beginner may not know.
+
+Topic: {title} ({track} electronics)
+Summary: {summary}
+Key formula: {formula}
+What the student learned (lesson steps): {steps}
+Lab conventions: clippers/clampers use 1000 Hz, R = 1 kΩ, C = 1 µF, Vi = 5 V peak; silicon diode drop 0.7 V. \
+The clamper presets use RL = 100 kΩ so the clamp is flat; with RL = 1 kΩ the top tilts. \
+De Morgan's 1st theorem is (X+Y)' = X'Y'; the 2nd theorem is (XY)' = X'+Y'. 74xx ICs: pin 14 = VCC, pin 7 = GND.
+
+Write {count} NEW questions that test real understanding of this topic, not trivia. Mix these kinds:
+- "why does it work" concept questions
+- short numerical problems with realistic values (work them out carefully, step by step)
+- "what happens if…" questions about changing a part or value in the circuit
+- reading a truth table, waveform, or output for given inputs
+- one question on a common mistake or misconception
+Each question has exactly 4 options. Wrong options must be believable mistakes a student might make, \
+not silly answers. Exactly one option is correct. Do not use "All of the above" or "None of the above".
+
+Do NOT repeat or reword these questions the student has already seen:
+{avoid}
+
+Reply with ONLY a JSON array, no Markdown fences and no other text. Each item:
+{{"q": "question text", "options": ["...", "...", "...", "..."], "exp": "1-3 sentence explanation that works out \
+the answer", "answer": "the correct option, copied exactly"}}
+Write "exp" before choosing "answer", and make sure "answer" agrees with your working in "exp"."""
+
+QUIZ_MAX = 10
+
+
+def ask_ai(provider, key, model, system, prompt, max_tokens):
+    """One non-streaming request to the configured AI; returns the full reply text."""
+    streamer = stream_claude if provider == "claude" else stream_gemini
+    return "".join(streamer(key, model, system, [{"role": "user", "content": prompt}], max_tokens))
+
+
+def parse_quiz(text):
+    """Pull the JSON array out of the reply and keep only well-formed questions.
+    Options are shuffled so the correct answer is not always in the same place."""
+    start, end = text.find("["), text.rfind("]")
+    if start < 0 or end <= start:
+        return []
+    try:
+        items = json.loads(text[start:end + 1])
+    except ValueError:
+        return []
+    out = []
+    for it in items if isinstance(items, list) else []:
+        if not isinstance(it, dict):
+            continue
+        q = str(it.get("q") or "").strip()
+        exp = str(it.get("exp") or "").strip()
+        opts = [str(o).strip() for o in it.get("options") or [] if str(o).strip()]
+        answer = str(it.get("answer") or "").strip()
+        if not q or not exp or len(opts) < 3 or len(opts) > 5 or len(set(opts)) != len(opts):
+            continue
+        if answer not in opts:
+            # tolerate a reply that gave the index instead of the text
+            idx = it.get("answer", it.get("ans"))
+            if isinstance(idx, int) and 0 <= idx < len(opts):
+                answer = opts[idx]
+            else:
+                continue
+        random.shuffle(opts)
+        out.append({"q": q[:600], "options": [o[:200] for o in opts],
+                    "ans": opts.index(answer), "exp": exp[:900], "ai": True})
+    return out
+
+
+@app.route("/api/quiz-generate", methods=["POST"])
+def api_quiz_generate():
+    data = json_body()
+    topic = TOPIC_BY_ID.get(data.get("topic_id"))
+    if topic is None:
+        return bad("Unknown topic")
+    try:
+        count = max(3, min(QUIZ_MAX, int(data.get("count", 6))))
+    except (TypeError, ValueError):
+        count = 6
+    provider, key, model = tutor_provider()
+    if provider == "offline":
+        return bad("AI questions need an API key. Add GEMINI_API_KEY or ANTHROPIC_API_KEY to .env and restart.", 503)
+
+    seen = [q.get("q", "") for q in topic.get("quiz", [])]
+    seen += [str(s) for s in as_list(data.get("avoid"), 60)]
+    avoid = "\n".join(f"- {s[:200]}" for s in seen if s) or "- (none)"
+    prompt = QUIZ_PROMPT.format(
+        title=topic["title"], track=topic["track"], summary=topic["summary"], formula=topic["formula"],
+        steps=" | ".join(topic.get("steps", [])), count=count, avoid=avoid)
+    system = "You are a careful electronics teacher. You check every answer before you give it. You reply only with JSON."
+    try:
+        questions = parse_quiz(ask_ai(provider, key, model, system, prompt, 8000))
+    except Exception as exc:
+        reason = explain_api_error(provider, exc)
+        log.warning("Quiz generation failed: %s", reason)
+        return bad(reason, 502)
+    if not questions:
+        return bad("The AI reply could not be read as quiz questions. Try again.", 502)
+    return jsonify({"ok": True, "questions": questions[:count], "source": provider, "model": model})
+
+
 # ---------------------------------------------------------------- pages
 @app.route("/")
 def index():

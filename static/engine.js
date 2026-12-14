@@ -154,7 +154,7 @@ function assemble(nl, V, ctx) {
         stampG(N.p, N.n, ENGINE.GS); stampI(N.p, N.n, ENGINE.GS * ctx.vin);
         break;
       case "res":
-        stampG(N.a, N.b, 1 / Math.max(0.1, Number(P.r) || 1000));
+        stampG(N.a, N.b, 1 / Math.max(0.1, Number.isFinite(Number(P.r)) ? Number(P.r) : 1000));   // 0 Ω acts as 0.1 Ω, not as a missing value
         break;
       case "cap":
         if (ctx.dt) {
@@ -176,7 +176,8 @@ function assemble(nl, V, ctx) {
         }
         break;
       case "diode":
-        diode(N.a, N.k, Number(P.vf) || ENGINE.VF_SI, ENGINE.RON_DIODE);
+        // Vf = 0 is allowed: an ideal diode, used by the voltage-multiplier presets
+        diode(N.a, N.k, Number.isFinite(Number(P.vf)) && P.vf !== "" ? Math.max(0, Number(P.vf)) : ENGINE.VF_SI, ENGINE.RON_DIODE);
         break;
       case "led":
         diode(N.a, N.k, ledType(P.color).vf, ENGINE.RON_LED);   // Vf from the LED colour

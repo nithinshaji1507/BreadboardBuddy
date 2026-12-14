@@ -206,6 +206,37 @@ function renderScope() {
  
   traceTo(wave.vin, SCOPE_STYLE.vin, 1.5, [6, 4], false);
   traceTo(wave.vout, SCOPE_STYLE.vout, 2.6, [], true);
+
+  // Vo max / Vo min marked with dotted green lines, so the clipping or clamping level can be read
+  // straight off the screen (e.g. a clipper flat at +2.7 V, a clamper sitting between −0.7 V and +9.3 V).
+  let vmax = -Infinity, vmin = Infinity;
+  wave.vout.forEach(v => { vmax = Math.max(vmax, v); vmin = Math.min(vmin, v); });
+  if (vmax - vmin > 0.05) {
+    ctx.save();
+    ctx.setLineDash([2, 4]);
+    ctx.strokeStyle = SCOPE_STYLE.vout;
+    ctx.globalAlpha = 0.8;
+    ctx.lineWidth = 1.2;
+    [vmax, vmin].forEach(lvl => { ctx.beginPath(); ctx.moveTo(padL, Y(lvl)); ctx.lineTo(padL + plotW, Y(lvl)); ctx.stroke(); });
+    ctx.restore();
+    ctx.font = "700 11px system-ui, -apple-system, Segoe UI, Roboto, sans-serif";
+    ctx.textAlign = "left";
+    const tag = (txt, y) => {
+      const w = ctx.measureText(txt).width + 10;
+      ctx.fillStyle = "rgba(12,8,25,0.85)";
+      ctx.fillRect(padL + 6, y - 8, w, 16);
+      ctx.fillStyle = SCOPE_STYLE.vout;
+      ctx.textBaseline = "middle";
+      ctx.fillText(txt, padL + 11, y);
+    };
+    // keep the two tags apart when the levels are close, and inside the plot
+    let yTop = Y(vmax) - 10, yBot = Y(vmin) + 10;
+    yTop = Math.max(padT + 9, Math.min(padT + plotH - 9, yTop));
+    yBot = Math.max(padT + 9, Math.min(padT + plotH - 9, yBot));
+    if (yBot - yTop < 18) yBot = yTop + 18;
+    tag(`Vo max ${scopeFormatVolts(vmax)}`, yTop);
+    tag(`Vo min ${scopeFormatVolts(vmin)}`, yBot);
+  }
  
   // legend
   ctx.font = "700 12px system-ui, -apple-system, Segoe UI, Roboto, sans-serif";
@@ -215,8 +246,6 @@ function renderScope() {
   drawLegendItem(ctx, padL + 118, 11, SCOPE_STYLE.vout, "Vo (output)", false);
  
   // readout
-  let vmax = -Infinity, vmin = Infinity;
-  wave.vout.forEach(v => { vmax = Math.max(vmax, v); vmin = Math.min(vmin, v); });
   $("scopeReadout").textContent =
     `f = ${freq} Hz  |  T = ${scopeFormatMs(periodMs)}  |  Vo: max ${scopeFormatVolts(vmax)}, min ${scopeFormatVolts(vmin)}  |  Vi ±${vp.toFixed(1)} V`;
   if (cycles > plotW / 6) {

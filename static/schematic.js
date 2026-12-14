@@ -313,7 +313,7 @@
                  { branches: [[{ k: "diode", id: "d1", flip: true, name: "D1" }]] },
                  { series: { k: "diode", id: "d2", name: "D2" } },
                  { branches: [[{ k: "cap", id: "c2", name: "C2" }], [R("rl", "RL")]] }],
-               note: "Vo ≈ 2Vm − 1.4 V across C2; RL draws current, so Vo sags a little and ripples." },
+               note: "Vo across C2: 2Vm with ideal diodes, 2Vm − 1.4 V with silicon diodes; a heavy RL makes it sag and ripple." },
     rc_lpf: { src: AC("vi"), seq: [{ series: R("r1", "R") }, { branches: [[{ k: "cap", id: "c1", name: "C" }]] }],
               note: "fc = 1 / (2πRC). High frequencies are shunted to ground by C." },
     rc_hpf: { src: AC("vi"), seq: [{ series: { k: "cap", id: "c1", name: "C" } }, { branches: [[R("r1", "R")]] }],
@@ -326,27 +326,9 @@
  
   /* ---------- hand-placed diagrams ---------- */
   const CUSTOM = {
-    wheatstone(d) {
-      const bx = 70, top = 70, bot = 270, L = 230, Rr = 430;
-      d.bat([bx, top], [bx, bot], ["V", fmtV(prop("v1", "v", 10))], -1);
-      d.gnd([bx, bot]);
-      d.wire([bx, top], [Rr, top]);
-      d.wire([bx, bot], [Rr, bot]);
-      d.dot([L, top]); d.dot([L, bot]);
-      d.res([L, top], [L, 170], ["R1", fmtR(prop("r1", "r", 1000))], -1);
-      d.res([L, 170], [L, bot], ["R2", fmtR(prop("r2", "r", 2000))], -1);
-      d.res([Rr, top], [Rr, 170], ["R3", fmtR(prop("r3", "r", 1500))]);
-      d.res([Rr, 170], [Rr, bot], ["R4", fmtR(prop("r4", "r", 3000))]);
-      d.dot([L, 170]); d.dot([Rr, 170]);
-      d.term([L + 50, 170]); d.term([Rr - 50, 170]);
-      d.wire([L, 170], [L + 50, 170]); d.wire([Rr - 50, 170], [Rr, 170]);
-      d.text((L + Rr) / 2, 166, "VAB = 0", "sc-out");
-      d.text((L + Rr) / 2, 184, "when balanced", "sc-sub");
-      d.text(L - 12, 166, "A", "sc-pin", "end"); d.text(Rr + 12, 166, "B", "sc-pin", "start");
-      d.wire([Rr, 170], [560, 170]); d.wire([Rr, bot], [560, bot]);
-      d.outPort(560, 170, bot);
-      return "Balanced when R1 / R2 = R3 / R4. The probe reads node A to ground.";
-    },
+    wheatstone(d) { return bridge(d, 0); },
+    wheatstone_led(d) { return bridge(d, 1); },
+    wheatstone_2led(d) { return bridge(d, 2); },
     regulator_7805(d) {
       const top = 90, bot = 270;
       d.bat([70, top], [70, bot], ["Vin", fmtV(prop("v1", "v", 9))], -1);
@@ -499,6 +481,70 @@
     },
   };
  
+  // Wheatstone bridge: R1 / R2 form the left leg (node A), R3 / R4 the right leg (node B).
+  // leds = 0: open terminals A and B; 1: one LED A -> B; 2: red LED A -> B and green LED B -> A.
+  // Under the drawing: the live VA, VB and VAB from the simulator, and what they mean.
+  function bridge(d, leds) {
+    const bx = 70, top = 70, bot = 270, L = 230, Rr = 430, mid = 170;
+    d.bat([bx, top], [bx, bot], ["V", fmtV(prop("v1", "v", 10))], -1);
+    d.gnd([bx, bot]);
+    d.wire([bx, top], [Rr, top]);
+    d.wire([bx, bot], [Rr, bot]);
+    d.dot([L, top]); d.dot([L, bot]);
+    d.res([L, top], [L, mid], ["R1", fmtR(prop("r1", "r", 1000))], -1);
+    d.res([L, mid], [L, bot], ["R2", fmtR(prop("r2", "r", 2000))], -1);
+    d.res([Rr, top], [Rr, mid], ["R3", fmtR(prop("r3", "r", 1500))]);
+    d.res([Rr, mid], [Rr, bot], ["R4", fmtR(prop("r4", "r", 3000))]);
+    d.dot([L, mid]); d.dot([Rr, mid]);
+    d.text(L - 12, mid - 4, "A", "sc-pin", "end"); d.text(Rr + 12, mid - 4, "B", "sc-pin", "start");
+    if (leds === 0) {
+      d.term([L + 50, mid]); d.term([Rr - 50, mid]);
+      d.wire([L, mid], [L + 50, mid]); d.wire([Rr - 50, mid], [Rr, mid]);
+      d.text((L + Rr) / 2, mid - 8, "VAB", "sc-out");
+      d.text((L + Rr) / 2, mid + 22, "0 V when balanced", "sc-sub");
+    } else if (leds === 1) {
+      led(d, [L, mid], [Rr, mid], "led1", "LED (A → B)");
+    } else {
+      const xa = 290, xb = 370, yr = 140, yg = 200;
+      d.wire([L, mid], [xa, mid]); d.wire([xb, mid], [Rr, mid]);
+      d.wire([xa, yr], [xa, yg]); d.wire([xb, yr], [xb, yg]);
+      d.dot([xa, mid]); d.dot([xb, mid]);
+      led(d, [xa, yr], [xb, yr], "led1", "LED1 (A → B)");
+      led(d, [xb, yg], [xa, yg], "led2", "LED2 (B → A)", -1);
+    }
+
+    // live readings
+    const sim = typeof state !== "undefined" ? state.simResult : null;
+    if (sim && sim.nl && sim.V) {
+      const v = pin => { const i = sim.nl.node(pin); return i >= 0 ? sim.V[i] : 0; };
+      const va = v("r1.b"), vb = v("r3.b"), vab = va - vb;
+      const f2 = x => (Math.abs(x) < 0.005 ? 0 : x).toFixed(2);
+      d.text(320, 304, `VA = ${f2(va)} V  ·  VB = ${f2(vb)} V  ·  VAB = VA − VB = ${vab >= 0.005 ? "+" : ""}${f2(vab)} V`, "sc-out");
+      const verdict = Math.abs(vab) < 0.005
+        ? "Balanced: A and B are at the same voltage, so no current crosses the middle."
+        : vab > 0 ? "Unbalanced: A is higher than B, so current is pushed from A to B across the middle."
+                  : "Unbalanced: B is higher than A, so current is pushed from B to A across the middle.";
+      d.text(320, 324, verdict, "sc-sub");
+      let y = 342;
+      if (leds) {
+        const st = id => (sim.ledStatuses || {})[id] || { on: false, curMa: 0 };
+        const names = leds === 1 ? [["led1", "The LED"]] : [["led1", "Red LED1"], ["led2", "Green LED2"]];
+        const lit = names.filter(([id]) => st(id).on);
+        const why = lit.length ? lit.map(([id, nm]) => `${nm} is ON (${st(id).curMa.toFixed(1)} mA)`).join(", ") + "."
+          : Math.abs(vab) < 0.005 ? "No voltage across the LEDs, so they are all off."
+          : leds === 1 && vab < 0 ? "The LED is off: B is higher, so it is reverse biased and blocks current."
+          : `The LEDs are off: |VAB| = ${Math.abs(vab).toFixed(2)} V is below their turn-on voltage (about 2 V).`;
+        d.text(320, y, why, "sc-out"); y += 18;
+      }
+      const r1 = +prop("r1", "r", 1000), r2 = +prop("r2", "r", 2000), r3 = +prop("r3", "r", 1500);
+      if (r1 > 0) d.text(320, y, `To balance it: R4 = R2 × R3 / R1 = ${fmtR(+(r2 * r3 / r1).toPrecision(3))}`, "sc-sub");
+    }
+    const note = leds === 0 ? "Balanced when R1 × R4 = R2 × R3. The Vo probe reads node A to ground."
+      : leds === 1 ? "The LED lights only when VA − VB is above its turn-on voltage (about 1.8 V for red)."
+      : "Red lights when A is higher, green when B is higher. At balance both are dark.";
+    return { note, h: 402 };
+  }
+
   // Cockcroft-Walton ladder in the textbook zig-zag layout: pump capacitors on the top row,
   // smoothing capacitors on the bottom row, diodes zig-zagging between them.
   function multiplierLadder(d, stages) {
@@ -527,7 +573,7 @@
       d.dot([490, 90]);
       d.res([490, 90], [490, 180], ["RL", fmtR(prop("rl", "r", 22000))], -1);
       d.gnd([490, 180]);
-      return { note: "Vo is across C1 + C3: ≈ 3Vm − 3 × 0.7 V unloaded; RL makes it sag and ripple.", h: 390 };
+      return { note: "Vo is across C1 + C3: 3Vm with ideal diodes, 3Vm − 3 × 0.7 V with silicon diodes; a heavy RL makes it sag and ripple.", h: 390 };
     }
     d.cap(B, Dn, ["C4", fmtC(prop("c4", "c", 22))], -1);
     d.diode(C, Dn, ["D4"], 1);
@@ -541,7 +587,7 @@
     d.dot([545, 300]);
     d.res([545, 300], [545, 350], ["RL", fmtR(prop("rl", "r", 22000))], -1);
     d.gnd([545, 350]);
-    return { note: "Vo is across C2 + C4: ≈ 4Vm − 4 × 0.7 V unloaded; RL makes it sag and ripple.", h: 390 };
+    return { note: "Vo is across C2 + C4: 4Vm with ideal diodes, 4Vm − 4 × 0.7 V with silicon diodes; a heavy RL makes it sag and ripple.", h: 390 };
   }
  
   // +5 V supply and the two input switches used by the logic diagrams

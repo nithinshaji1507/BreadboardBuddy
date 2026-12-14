@@ -500,6 +500,20 @@ function escapeHtml(s) {
 }
  
 /* ---------- inspector ---------- */
+// resistor slider (log scale, 1 Ω to 1 MΩ): re-solves the circuit while dragging without
+// rebuilding the inspector, so the slider keeps the mouse
+function slideResistor(id, pos) {
+  const c = activeBoard().comps.find(x => x.id === id);
+  if (!c) return;
+  const raw = Math.pow(10, +pos);
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)) - 1);
+  c.props.r = Math.round(raw / mag) * mag;           // two significant figures
+  if (c.props.r >= 1) c.props.r = +c.props.r.toPrecision(2);
+  const box = $("inspR");
+  if (box) box.value = c.props.r;
+  runCircuitSolver();
+}
+
 function renderInspector() {
   const panel = $("inspectorPanel");
   if (!panel) return;
@@ -517,7 +531,12 @@ function renderInspector() {
     fields += `<div class="insp-field"><label>Peak Input Voltage Vm (V)</label><input type="number" step="0.5" min="0.5" value="${c.props.vp}" onchange="updateProp('${c.id}','vp',+this.value)"></div>`;
     fields += `<div class="insp-field"><label>Frequency (Hz)</label><input type="number" step="10" min="1" value="${c.props.freq}" onchange="updateProp('${c.id}','freq',+this.value)"></div>`;
   }
-  if (c.type === "res") fields += `<div class="insp-field"><label>Resistance RL (Ω)</label><input type="number" step="any" min="0.1" value="${c.props.r}" onchange="updateProp('${c.id}','r',+this.value)"></div>`;
+  if (c.type === "res") {
+    const pos = Math.min(6, Math.max(0, Math.log10(Math.max(1, Number(c.props.r) || 1))));
+    fields += `<div class="insp-field"><label>Resistance R (Ω)</label><input id="inspR" type="number" step="any" min="0" value="${c.props.r}" onchange="updateProp('${c.id}','r',+this.value)">
+      <input type="range" min="0" max="6" step="0.01" value="${pos}" oninput="slideResistor('${c.id}',this.value)" aria-label="Drag to change the resistance" style="width:100%;margin-top:6px">
+      <small style="display:flex;justify-content:space-between;color:var(--mut)"><span>1 Ω</span><span>drag to sweep</span><span>1 MΩ</span></small></div>`;
+  }
   if (c.type === "cap") fields += `<div class="insp-field"><label>Capacitance C (µF)</label><input type="number" step="1" min="0.01" value="${c.props.c}" onchange="updateProp('${c.id}','c',+this.value)"></div>`;
   if (c.type === "ind") fields += `<div class="insp-field"><label>Inductance L (mH)</label><input type="number" step="0.1" min="0.001" value="${c.props.l}" onchange="updateProp('${c.id}','l',+this.value)"></div>`;
   if (c.type === "diode") {

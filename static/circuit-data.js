@@ -86,6 +86,19 @@ const PRESETS = {
     comps:[{id:"v1",type:"dc_v",x:30,y:160,props:{v:10}},{id:"r1",type:"res",x:170,y:80,props:{r:1000}},{id:"r2",type:"res",x:330,y:80,props:{r:2000}},{id:"r3",type:"res",x:170,y:230,props:{r:1500}},{id:"r4",type:"res",x:330,y:230,props:{r:3000}},{id:"vo",type:"probe",x:475,y:110,props:{}},{id:"g1",type:"gnd",x:475,y:255,props:{}}],
     wires:[{from:"v1.p",to:"r1.a",color:"#f87171"},{from:"v1.p",to:"r3.a",color:"#f87171"},{from:"r1.b",to:"r2.a",color:"#38bdf8"},{from:"r1.b",to:"vo.in",color:"#34d399"},{from:"r3.b",to:"r4.a",color:"#a78bfa"},{from:"r2.b",to:"g1.g",color:"#94a3b8"},{from:"r4.b",to:"g1.g",color:"#94a3b8"},{from:"v1.n",to:"g1.g",color:"#94a3b8"}]
   },
+  // Bridge with an LED across the middle (A -> B): it lights when VA is high enough above VB.
+  // R1 = R2 = R3 = 470 Ω, so the bridge balances at R4 = 470 Ω; R4 = 100 Ω starts it unbalanced.
+  // 470 Ω arms keep both LEDs clearly lit when unbalanced and under 20 mA even at R4 = 0 or open.
+  wheatstone_led: {
+    comps:[{id:"v1",type:"dc_v",x:30,y:160,props:{v:12}},{id:"r1",type:"res",x:170,y:80,props:{r:470}},{id:"r2",type:"res",x:330,y:80,props:{r:470}},{id:"r3",type:"res",x:170,y:230,props:{r:470}},{id:"r4",type:"res",x:330,y:230,props:{r:100}},{id:"led1",type:"led",x:255,y:150,props:{color:"#ef4444"}},{id:"vo",type:"probe",x:475,y:110,props:{}},{id:"g1",type:"gnd",x:475,y:255,props:{}}],
+    wires:[{from:"v1.p",to:"r1.a",color:"#f87171"},{from:"v1.p",to:"r3.a",color:"#f87171"},{from:"r1.b",to:"r2.a",color:"#38bdf8"},{from:"r1.b",to:"vo.in",color:"#34d399"},{from:"r3.b",to:"r4.a",color:"#a78bfa"},{from:"r1.b",to:"led1.a",color:"#38bdf8"},{from:"led1.k",to:"r3.b",color:"#a78bfa"},{from:"r2.b",to:"g1.g",color:"#94a3b8"},{from:"r4.b",to:"g1.g",color:"#94a3b8"},{from:"v1.n",to:"g1.g",color:"#94a3b8"}]
+  },
+  // Two LEDs back to back across the middle: red conducts A -> B, green conducts B -> A,
+  // so the lit LED shows which way the bridge is unbalanced. Both are dark at balance.
+  wheatstone_2led: {
+    comps:[{id:"v1",type:"dc_v",x:30,y:160,props:{v:12}},{id:"r1",type:"res",x:170,y:80,props:{r:470}},{id:"r2",type:"res",x:330,y:80,props:{r:470}},{id:"r3",type:"res",x:170,y:230,props:{r:470}},{id:"r4",type:"res",x:330,y:230,props:{r:100}},{id:"led1",type:"led",x:185,y:150,props:{color:"#ef4444"}},{id:"led2",type:"led",x:335,y:150,props:{color:"#22c55e"}},{id:"vo",type:"probe",x:475,y:110,props:{}},{id:"g1",type:"gnd",x:475,y:255,props:{}}],
+    wires:[{from:"v1.p",to:"r1.a",color:"#f87171"},{from:"v1.p",to:"r3.a",color:"#f87171"},{from:"r1.b",to:"r2.a",color:"#38bdf8"},{from:"r1.b",to:"vo.in",color:"#34d399"},{from:"r3.b",to:"r4.a",color:"#a78bfa"},{from:"r1.b",to:"led1.a",color:"#38bdf8"},{from:"led1.k",to:"r3.b",color:"#a78bfa"},{from:"r3.b",to:"led2.a",color:"#a78bfa"},{from:"led2.k",to:"r1.b",color:"#38bdf8"},{from:"r2.b",to:"g1.g",color:"#94a3b8"},{from:"r4.b",to:"g1.g",color:"#94a3b8"},{from:"v1.n",to:"g1.g",color:"#94a3b8"}]
+  },
   clip_ser_pos: {
     comps:[{id:"vi",type:"ac_v",x:40,y:150,props:{vp:5,freq:1000}},{id:"d1",type:"diode",x:190,y:110,props:{vf:0.7}},{id:"rl",type:"res",x:340,y:185,props:{r:1000}},{id:"vo",type:"probe",x:485,y:110,props:{}},{id:"g1",type:"gnd",x:220,y:305,props:{}}],
     wires:[{from:"vi.p",to:"d1.k",color:"#a78bfa"},{from:"d1.a",to:"rl.a",color:"#34d399"},{from:"rl.a",to:"vo.in",color:"#34d399"},{from:"rl.b",to:"g1.g",color:"#94a3b8"},{from:"vi.n",to:"g1.g",color:"#94a3b8"}]
@@ -153,46 +166,49 @@ const PRESETS = {
       {from:"vi.n",to:"g1.g",color:"#94a3b8"}
     ]
   },
+  // Clamper presets use RL = 100 kΩ: RC = 100 ms ≫ T = 1 ms, so the clamp is flat like the textbook.
+  // With the lab RL = 1 kΩ (RC = T) the capacitor sags each cycle and the top of the wave tilts.
   clamp_pos: {
-    comps:[{id:"vi",type:"ac_v",x:40,y:150,props:{vp:5,freq:1000}},{id:"c1",type:"cap",x:185,y:105,props:{c:1}},{id:"d1",type:"diode",x:300,y:185,props:{vf:0.7}},{id:"rl",type:"res",x:410,y:185,props:{r:1000}},{id:"vo",type:"probe",x:520,y:105,props:{}},{id:"g1",type:"gnd",x:280,y:305,props:{}}],
+    comps:[{id:"vi",type:"ac_v",x:40,y:150,props:{vp:5,freq:1000}},{id:"c1",type:"cap",x:185,y:105,props:{c:1}},{id:"d1",type:"diode",x:300,y:185,props:{vf:0.7}},{id:"rl",type:"res",x:410,y:185,props:{r:100000}},{id:"vo",type:"probe",x:520,y:105,props:{}},{id:"g1",type:"gnd",x:280,y:305,props:{}}],
     wires:[{from:"vi.p",to:"c1.a",color:"#a78bfa"},{from:"c1.b",to:"d1.k",color:"#34d399"},{from:"c1.b",to:"rl.a",color:"#34d399"},{from:"c1.b",to:"vo.in",color:"#34d399"},{from:"d1.a",to:"g1.g",color:"#94a3b8"},{from:"rl.b",to:"g1.g",color:"#94a3b8"},{from:"vi.n",to:"g1.g",color:"#94a3b8"}]
   },
   clamp_neg: {
-    comps:[{id:"vi",type:"ac_v",x:40,y:150,props:{vp:5,freq:1000}},{id:"c1",type:"cap",x:185,y:105,props:{c:1}},{id:"d1",type:"diode",x:300,y:185,props:{vf:0.7}},{id:"rl",type:"res",x:410,y:185,props:{r:1000}},{id:"vo",type:"probe",x:520,y:105,props:{}},{id:"g1",type:"gnd",x:280,y:305,props:{}}],
+    comps:[{id:"vi",type:"ac_v",x:40,y:150,props:{vp:5,freq:1000}},{id:"c1",type:"cap",x:185,y:105,props:{c:1}},{id:"d1",type:"diode",x:300,y:185,props:{vf:0.7}},{id:"rl",type:"res",x:410,y:185,props:{r:100000}},{id:"vo",type:"probe",x:520,y:105,props:{}},{id:"g1",type:"gnd",x:280,y:305,props:{}}],
     wires:[{from:"vi.p",to:"c1.a",color:"#a78bfa"},{from:"c1.b",to:"d1.a",color:"#34d399"},{from:"c1.b",to:"rl.a",color:"#34d399"},{from:"c1.b",to:"vo.in",color:"#34d399"},{from:"d1.k",to:"g1.g",color:"#94a3b8"},{from:"rl.b",to:"g1.g",color:"#94a3b8"},{from:"vi.n",to:"g1.g",color:"#94a3b8"}]
   },
   clamp_pos_pbias: {
-    comps:[{id:"vi",type:"ac_v",x:35,y:150,props:{vp:5,freq:1000}},{id:"c1",type:"cap",x:175,y:105,props:{c:1}},{id:"d1",type:"diode",x:295,y:160,props:{vf:0.7}},{id:"vb",type:"dc_v",x:295,y:240,props:{v:2}},{id:"rl",type:"res",x:420,y:185,props:{r:1000}},{id:"vo",type:"probe",x:530,y:105,props:{}},{id:"g1",type:"gnd",x:260,y:335,props:{}}],
+    comps:[{id:"vi",type:"ac_v",x:35,y:150,props:{vp:5,freq:1000}},{id:"c1",type:"cap",x:175,y:105,props:{c:1}},{id:"d1",type:"diode",x:295,y:160,props:{vf:0.7}},{id:"vb",type:"dc_v",x:295,y:240,props:{v:2}},{id:"rl",type:"res",x:420,y:185,props:{r:100000}},{id:"vo",type:"probe",x:530,y:105,props:{}},{id:"g1",type:"gnd",x:260,y:335,props:{}}],
     wires:[{from:"vi.p",to:"c1.a",color:"#a78bfa"},{from:"c1.b",to:"d1.k",color:"#34d399"},{from:"c1.b",to:"rl.a",color:"#34d399"},{from:"c1.b",to:"vo.in",color:"#34d399"},{from:"d1.a",to:"vb.p",color:"#f87171"},{from:"vb.n",to:"g1.g",color:"#94a3b8"},{from:"rl.b",to:"g1.g",color:"#94a3b8"},{from:"vi.n",to:"g1.g",color:"#94a3b8"}]
   },
   clamp_pos_nbias: {
-    comps:[{id:"vi",type:"ac_v",x:35,y:150,props:{vp:5,freq:1000}},{id:"c1",type:"cap",x:175,y:105,props:{c:1}},{id:"d1",type:"diode",x:295,y:160,props:{vf:0.7}},{id:"vb",type:"dc_v",x:295,y:240,props:{v:2}},{id:"rl",type:"res",x:420,y:185,props:{r:1000}},{id:"vo",type:"probe",x:530,y:105,props:{}},{id:"g1",type:"gnd",x:260,y:335,props:{}}],
+    comps:[{id:"vi",type:"ac_v",x:35,y:150,props:{vp:5,freq:1000}},{id:"c1",type:"cap",x:175,y:105,props:{c:1}},{id:"d1",type:"diode",x:295,y:160,props:{vf:0.7}},{id:"vb",type:"dc_v",x:295,y:240,props:{v:2}},{id:"rl",type:"res",x:420,y:185,props:{r:100000}},{id:"vo",type:"probe",x:530,y:105,props:{}},{id:"g1",type:"gnd",x:260,y:335,props:{}}],
     wires:[{from:"vi.p",to:"c1.a",color:"#a78bfa"},{from:"c1.b",to:"d1.k",color:"#34d399"},{from:"c1.b",to:"rl.a",color:"#34d399"},{from:"c1.b",to:"vo.in",color:"#34d399"},{from:"d1.a",to:"vb.n",color:"#f87171"},{from:"vb.p",to:"g1.g",color:"#94a3b8"},{from:"rl.b",to:"g1.g",color:"#94a3b8"},{from:"vi.n",to:"g1.g",color:"#94a3b8"}]
   },
   clamp_neg_pbias: {
-    comps:[{id:"vi",type:"ac_v",x:35,y:150,props:{vp:5,freq:1000}},{id:"c1",type:"cap",x:175,y:105,props:{c:1}},{id:"d1",type:"diode",x:295,y:160,props:{vf:0.7}},{id:"vb",type:"dc_v",x:295,y:240,props:{v:2}},{id:"rl",type:"res",x:420,y:185,props:{r:1000}},{id:"vo",type:"probe",x:530,y:105,props:{}},{id:"g1",type:"gnd",x:260,y:335,props:{}}],
+    comps:[{id:"vi",type:"ac_v",x:35,y:150,props:{vp:5,freq:1000}},{id:"c1",type:"cap",x:175,y:105,props:{c:1}},{id:"d1",type:"diode",x:295,y:160,props:{vf:0.7}},{id:"vb",type:"dc_v",x:295,y:240,props:{v:2}},{id:"rl",type:"res",x:420,y:185,props:{r:100000}},{id:"vo",type:"probe",x:530,y:105,props:{}},{id:"g1",type:"gnd",x:260,y:335,props:{}}],
     wires:[{from:"vi.p",to:"c1.a",color:"#a78bfa"},{from:"c1.b",to:"d1.a",color:"#34d399"},{from:"c1.b",to:"rl.a",color:"#34d399"},{from:"c1.b",to:"vo.in",color:"#34d399"},{from:"d1.k",to:"vb.p",color:"#f87171"},{from:"vb.n",to:"g1.g",color:"#94a3b8"},{from:"rl.b",to:"g1.g",color:"#94a3b8"},{from:"vi.n",to:"g1.g",color:"#94a3b8"}]
   },
   clamp_neg_nbias: {
-    comps:[{id:"vi",type:"ac_v",x:35,y:150,props:{vp:5,freq:1000}},{id:"c1",type:"cap",x:175,y:105,props:{c:1}},{id:"d1",type:"diode",x:295,y:160,props:{vf:0.7}},{id:"vb",type:"dc_v",x:295,y:240,props:{v:2}},{id:"rl",type:"res",x:420,y:185,props:{r:1000}},{id:"vo",type:"probe",x:530,y:105,props:{}},{id:"g1",type:"gnd",x:260,y:335,props:{}}],
+    comps:[{id:"vi",type:"ac_v",x:35,y:150,props:{vp:5,freq:1000}},{id:"c1",type:"cap",x:175,y:105,props:{c:1}},{id:"d1",type:"diode",x:295,y:160,props:{vf:0.7}},{id:"vb",type:"dc_v",x:295,y:240,props:{v:2}},{id:"rl",type:"res",x:420,y:185,props:{r:100000}},{id:"vo",type:"probe",x:530,y:105,props:{}},{id:"g1",type:"gnd",x:260,y:335,props:{}}],
     wires:[{from:"vi.p",to:"c1.a",color:"#a78bfa"},{from:"c1.b",to:"d1.a",color:"#34d399"},{from:"c1.b",to:"rl.a",color:"#34d399"},{from:"c1.b",to:"vo.in",color:"#34d399"},{from:"d1.k",to:"vb.n",color:"#f87171"},{from:"vb.p",to:"g1.g",color:"#94a3b8"},{from:"rl.b",to:"g1.g",color:"#94a3b8"},{from:"vi.n",to:"g1.g",color:"#94a3b8"}]
   },
   doubler: {
-    comps:[{id:"vi",type:"ac_v",x:35,y:150,props:{vp:5,freq:50}},{id:"c1",type:"cap",x:160,y:115,props:{c:22}},{id:"d1",type:"diode",x:270,y:190,props:{vf:0.7}},{id:"d2",type:"diode",x:370,y:115,props:{vf:0.7}},{id:"c2",type:"cap",x:480,y:190,props:{c:22}},{id:"rl",type:"res",x:560,y:200,props:{r:22000}},{id:"vo",type:"probe",x:580,y:115,props:{}},{id:"g1",type:"gnd",x:280,y:305,props:{}}],
+    comps:[{id:"vi",type:"ac_v",x:35,y:150,props:{vp:5,freq:50}},{id:"c1",type:"cap",x:160,y:115,props:{c:22}},{id:"d1",type:"diode",x:270,y:190,props:{vf:0}},{id:"d2",type:"diode",x:370,y:115,props:{vf:0}},{id:"c2",type:"cap",x:480,y:190,props:{c:22}},{id:"rl",type:"res",x:560,y:200,props:{r:1000000}},{id:"vo",type:"probe",x:580,y:115,props:{}},{id:"g1",type:"gnd",x:280,y:305,props:{}}],
     wires:[{from:"vi.p",to:"c1.a",color:"#a78bfa"},{from:"c1.b",to:"d1.k",color:"#38bdf8"},{from:"c1.b",to:"d2.a",color:"#38bdf8"},{from:"d2.k",to:"c2.a",color:"#34d399"},{from:"d2.k",to:"vo.in",color:"#34d399"},{from:"d2.k",to:"rl.a",color:"#34d399"},{from:"rl.b",to:"g1.g",color:"#94a3b8"},{from:"d1.a",to:"g1.g",color:"#94a3b8"},{from:"c2.b",to:"g1.g",color:"#94a3b8"},{from:"vi.n",to:"g1.g",color:"#94a3b8"}]
   },
-  // Multiplier presets carry a 22 kΩ load RL across Vo, so the CRO shows real ripple and droop
-  // (an unloaded multiplier just sits at the flat n·Vm − n·0.7 V).
+  // Multiplier presets show the textbook (ideal) result: ideal diodes (Vf = 0 V) and a light load
+  // RL = 1 MΩ, so Vo sits flat at about n·Vm (10 V, 15 V, 20 V for Vm = 5 V). Students can set each
+  // diode's Vf to 0.7 V (n·Vm − n·0.7 V) or RL to 22 kΩ (sag and ripple) to see a real circuit.
   // Half-wave tripler (C1, D1, C2, D2, C3, D3). The textbook takes Vo = 3Vm across C1 + C3, so
   // ground sits on that end of the source (vi.p) and the probe at node C reads 3Vm directly.
   tripler: {
-    comps:[{id:"vi",type:"ac_v",x:25,y:190,props:{vp:5,freq:50}},{id:"g1",type:"gnd",x:40,y:60,props:{}},{id:"c1",type:"cap",x:150,y:90,props:{c:22}},{id:"d1",type:"diode",x:150,y:300,props:{vf:0.7}},{id:"d2",type:"diode",x:300,y:190,props:{vf:0.7}},{id:"c2",type:"cap",x:300,y:370,props:{c:22}},{id:"c3",type:"cap",x:300,y:40,props:{c:22}},{id:"d3",type:"diode",x:450,y:190,props:{vf:0.7}},{id:"rl",type:"res",x:560,y:250,props:{r:22000}},{id:"vo",type:"probe",x:575,y:120,props:{}}],
+    comps:[{id:"vi",type:"ac_v",x:25,y:190,props:{vp:5,freq:50}},{id:"g1",type:"gnd",x:40,y:60,props:{}},{id:"c1",type:"cap",x:150,y:90,props:{c:22}},{id:"d1",type:"diode",x:150,y:300,props:{vf:0}},{id:"d2",type:"diode",x:300,y:190,props:{vf:0}},{id:"c2",type:"cap",x:300,y:370,props:{c:22}},{id:"c3",type:"cap",x:300,y:40,props:{c:22}},{id:"d3",type:"diode",x:450,y:190,props:{vf:0}},{id:"rl",type:"res",x:560,y:250,props:{r:1000000}},{id:"vo",type:"probe",x:575,y:120,props:{}}],
     wires:[{from:"vi.p",to:"g1.g",color:"#94a3b8"},{from:"vi.p",to:"c1.a",color:"#a78bfa"},{from:"c1.b",to:"d1.k",color:"#38bdf8"},{from:"vi.n",to:"d1.a",color:"#f472b6"},{from:"c1.b",to:"d2.a",color:"#38bdf8"},{from:"c1.b",to:"c3.a",color:"#38bdf8"},{from:"d2.k",to:"c2.a",color:"#fbbf24"},{from:"vi.n",to:"c2.b",color:"#f472b6"},{from:"d2.k",to:"d3.a",color:"#fbbf24"},{from:"c3.b",to:"d3.k",color:"#34d399"},{from:"d3.k",to:"vo.in",color:"#34d399"},{from:"d3.k",to:"rl.a",color:"#34d399"},{from:"rl.b",to:"g1.g",color:"#94a3b8"}]
   },
   // Half-wave quadrupler: the tripler plus C4 and D4; Vo = 4Vm across C2 + C4, ground at vi.n.
   // RL goes from the output to ground.
   quadrupler: {
-    comps:[{id:"vi",type:"ac_v",x:25,y:190,props:{vp:5,freq:50}},{id:"g1",type:"gnd",x:40,y:380,props:{}},{id:"c1",type:"cap",x:150,y:90,props:{c:22}},{id:"d1",type:"diode",x:150,y:300,props:{vf:0.7}},{id:"d2",type:"diode",x:270,y:190,props:{vf:0.7}},{id:"c2",type:"cap",x:270,y:380,props:{c:22}},{id:"c3",type:"cap",x:270,y:40,props:{c:22}},{id:"d3",type:"diode",x:390,y:190,props:{vf:0.7}},{id:"d4",type:"diode",x:470,y:280,props:{vf:0.7}},{id:"c4",type:"cap",x:410,y:380,props:{c:22}},{id:"rl",type:"res",x:560,y:410,props:{r:22000}},{id:"vo",type:"probe",x:580,y:330,props:{}}],
+    comps:[{id:"vi",type:"ac_v",x:25,y:190,props:{vp:5,freq:50}},{id:"g1",type:"gnd",x:40,y:380,props:{}},{id:"c1",type:"cap",x:150,y:90,props:{c:22}},{id:"d1",type:"diode",x:150,y:300,props:{vf:0}},{id:"d2",type:"diode",x:270,y:190,props:{vf:0}},{id:"c2",type:"cap",x:270,y:380,props:{c:22}},{id:"c3",type:"cap",x:270,y:40,props:{c:22}},{id:"d3",type:"diode",x:390,y:190,props:{vf:0}},{id:"d4",type:"diode",x:470,y:280,props:{vf:0}},{id:"c4",type:"cap",x:410,y:380,props:{c:22}},{id:"rl",type:"res",x:560,y:410,props:{r:1000000}},{id:"vo",type:"probe",x:580,y:330,props:{}}],
     wires:[{from:"vi.n",to:"g1.g",color:"#94a3b8"},{from:"vi.p",to:"c1.a",color:"#a78bfa"},{from:"c1.b",to:"d1.k",color:"#38bdf8"},{from:"vi.n",to:"d1.a",color:"#94a3b8"},{from:"c1.b",to:"d2.a",color:"#38bdf8"},{from:"c1.b",to:"c3.a",color:"#38bdf8"},{from:"d2.k",to:"c2.a",color:"#fbbf24"},{from:"vi.n",to:"c2.b",color:"#94a3b8"},{from:"d2.k",to:"d3.a",color:"#fbbf24"},{from:"c3.b",to:"d3.k",color:"#34d399"},{from:"d3.k",to:"d4.a",color:"#34d399"},{from:"d2.k",to:"c4.a",color:"#fbbf24"},{from:"d4.k",to:"c4.b",color:"#f472b6"},{from:"d4.k",to:"vo.in",color:"#f472b6"},{from:"d4.k",to:"rl.a",color:"#f472b6"},{from:"rl.b",to:"g1.g",color:"#94a3b8"}]
   },
  

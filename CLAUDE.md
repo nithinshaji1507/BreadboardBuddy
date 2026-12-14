@@ -9,7 +9,7 @@ Interactive electronics teaching website for first-year engineering students
   GEMINI_API_KEY=..., GEMINI_MODEL=gemini-3.5-flash-lite  (or ANTHROPIC_API_KEY=...)
 
 ## Files
-- app.py: Flask API, SQLite progress/quiz (electronics_hub.db), streaming AI tutor (/api/chat, NDJSON), .env loader
+- app.py: Flask API (topics, AI quiz questions /api/quiz-generate, streaming AI tutor /api/chat as NDJSON), .env loader
 - topics.py: all topic text, steps, formulas, quizzes, which simulators each topic shows
 - templates/index.html: page shell; script order matters:
   circuit-data, engine, board, scope, schematic, switch-logic, kmap, logic-lab, boolean-lab, app
@@ -26,9 +26,17 @@ Interactive electronics teaching website for first-year engineering students
 
 ## Conventions
 - Lab values for clippers/clampers: 1000 Hz, R = 1 kΩ, C = 1 µF, Vi = 5 V peak.
+- Exception: clamper presets use RL = 100 kΩ (RC ≫ T) so freshers see the ideal flat clamp;
+  the topic steps tell students to set RL = 1 kΩ to see the tilted lab-CRO waveform.
+- Voltage-multiplier presets are ideal too: diodes Vf = 0 V (allowed by engine.js) and RL = 1 MΩ, so
+  Vo ≈ n·Vm (10/15/20 V). Steps tell students to set Vf = 0.7 V and RL = 22 kΩ to see a real circuit.
 - Ctrl+R rotates the selected part 90°; Ctrl+Shift+R reverses polarity (diode, LED, zener, cap, battery).
 - De Morgan naming: 1st theorem (X+Y)' = X'Y', 2nd theorem (XY)' = X'+Y'.
 - Derivations follow the ALL ABOUT ELECTRONICS videos (half/full adder, subtractors, parity).
 - Write for first-year students: plain language, no jargon without explanation.
 - After changing logic circuits or derivations, check every step against the truth table.
-- Keep debug off and host 127.0.0.1 by default. Never commit .env or the .db file.
+- Keep debug off and host 127.0.0.1 by default. Never commit .env.
+- The site stores no user data: walk in, learn, leave. No accounts or student IDs, no progress tracking,
+  no saved quiz scores, no database. Quizzes are instant self-checks that live only in the open page.
+  The only thing kept in the browser is the light/dark theme choice (localStorage "cc_theme").
+  The AI tutor and quiz generator send the question and page context to the AI provider but store nothing.

@@ -12,7 +12,6 @@ let state = {
   refView: "board",     // reference board: "board" = breadboard, "diagram" = circuit diagram
   mode: "home",         // "home" = welcome page, "lab" = learn & build, "quiz" = self-check
   subtab: "basics",     // "basics" = learn the idea, "builder" = try it in the lab
-  progress: {},
   boards: { reference: { comps: [], wires: [] }, sandbox: { comps: [], wires: [] } },
   selectedCompId: null,
   pendingPin: null,
@@ -20,12 +19,11 @@ let state = {
   cursorPos: { x: 260, y: 180 },
   simResult: null,
   quizAnswers: {},      // `${topicId}_${qi}` -> chosen option index (locked once chosen)
-  quizSubmitted: {},    // topicId -> true once the score has been saved
+  quizSets: {},         // topicId -> AI-generated questions currently shown (instead of the built-in ones)
+  quizSeen: {},         // topicId -> AI questions already asked, so new sets do not repeat them
+  quizLoading: {},      // topicId -> true while the AI is writing questions
+  quizError: {},        // topicId -> last error message from the AI
 };
- 
-function studentId() {
-  return $("studentId").value.trim() || "BIT_ECE_01";
-}
  
 function activeBoard() { return state.boards[state.boardMode]; }
  
@@ -257,37 +255,6 @@ function renderMarkdown(src) {
   });
   flushPara(); flushList();
   return out.join("");
-}
- 
-/* ================= PROGRESS ================= */
-async function loadProgress() {
-  try {
-    const res = await fetch(`/api/progress/${encodeURIComponent(studentId())}`);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    state.progress = await res.json();
-  } catch (err) {
-    state.progress = {};
-    showToast("Could not load saved progress");
-  }
-}
- 
-async function toggleComplete(topicId) {
-  const next = !state.progress[topicId];
-  state.progress[topicId] = next;
-  renderSidebar();
-  try {
-    const res = await fetch(`/api/progress/${encodeURIComponent(studentId())}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ topic_id: topicId, completed: next }),
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  } catch (err) {
-    state.progress[topicId] = !next; // roll back the optimistic update
-    renderSidebar();
-    showToast("Could not save progress");
-  }
-  renderAll();   // refresh the header button, sidebar progress and welcome page
 }
  
 /* ================= BOARD STATE ================= */
@@ -551,9 +518,8 @@ function renderAll() {
   renderWorkspace();
 }
  
-function trackProgress(track) {
-  const list = state.topics.filter(t => t.track === track);
-  return { done: list.filter(t => state.progress[t.id]).length, total: list.length, list };
+function trackTopics(track) {
+  return state.topics.filter(t => t.track === track);
 }
  
 /* ---------- welcome page ---------- */
@@ -573,10 +539,8 @@ const HERO_ART = `
   </svg>`;
  
 function renderHome() {
-  const last = state.topics.find(t => t.id === localStorage.getItem("cc_last_topic"));
   const card = track => {
-    const p = trackProgress(track);
-    const pct = p.total ? Math.round((100 * p.done) / p.total) : 0;
+    const list = trackTopics(track);
     return `<div class="path-card">
       <div class="path-head">
         <div><div class="path-ico">${track === "analog" ? "〰️" : "🔢"}</div></div>
@@ -587,14 +551,13 @@ function renderHome() {
             : "Signals that are only 0 or 1: logic gates, Boolean algebra, K-maps, adders and parity."}</p>
         </div>
       </div>
-      <div class="path-progress"><div class="tp-bar"><i style="width:${pct}%"></i></div><span>${p.done} of ${p.total} done</span></div>
       <ol class="path-list">
-        ${p.list.map((t, i) => `<li><button onclick="openTopic('${t.id}')" class="${state.progress[t.id] ? "done" : ""}">
-          <span class="t-num">${state.progress[t.id] ? "✓" : i + 1}</span>
+        ${list.map((t, i) => `<li><button onclick="openTopic('${t.id}')">
+          <span class="t-num">${i + 1}</span>
           <span class="t-title">${escapeHtml(t.title)}</span></button></li>`).join("")}
       </ol>
       <button class="btn primary" style="width:100%;margin-top:10px" onclick="startTrack('${track}')">
-        ${p.done ? "Continue" : "Start"} ${track === "analog" ? "Analog" : "Digital"} →</button>
+        Start ${track === "analog" ? "Analog" : "Digital"} →</button>
     </div>`;
   };
   $("workspace").innerHTML = `
@@ -605,8 +568,8 @@ function renderHome() {
           <h1>Learn electronics by <span class="grad-text">watching it work</span>.</h1>
           <p>Each topic starts with a plain-language idea, then lets you build the circuit, flip switches, and watch the waveform change. A short quiz at the end tells you what stuck. No experience needed.</p>
           <div class="hero-cta">
-            ${last ? `<button class="btn primary big" onclick="openTopic('${last.id}')">↻ Continue: ${escapeHtml(last.title)}</button>` : `<button class="btn primary big" onclick="startTrack('analog')">Start learning →</button>`}
-            <button class="btn big" onclick="startTrack('${last ? (last.track === "analog" ? "digital" : "analog") : "digital"}')">Explore ${last ? (last.track === "analog" ? "Digital" : "Analog") : "Digital"}</button>
+            <button class="btn primary big" onclick="startTrack('analog')">Start learning →</button>
+            <button class="btn big" onclick="startTrack('digital')">Explore Digital</button>
           </div>
           <div class="hero-stats"><span><b>${state.topics.length}</b> topics</span><span><b>Live</b> circuit simulator</span><span><b>Instant</b> quiz feedback</span></div>
         </div>
@@ -627,7 +590,7 @@ function renderHome() {
         <div class="tip"><b>Go in order.</b> Topics in each path build on the one before.</div>
         <div class="tip"><b>Stuck?</b> The 🤖 AI Lab Tutor (bottom right) can see your circuit.</div>
         <div class="tip"><b>Shortcuts are optional.</b> Every action also has a button.</div>
-        <div class="tip"><b>Progress is saved</b> under the Student ID at the top right.</div>
+        <div class="tip"><b>No sign-up, nothing saved.</b> Open any topic, learn, and leave whenever you like.</div>
       </div>
     </section>`;
 }
@@ -642,9 +605,8 @@ function openTopic(id) {
 }
  
 function startTrack(track) {
-  const p = trackProgress(track);
-  const next = p.list.find(t => !state.progress[t.id]) || p.list[0];
-  if (next) openTopic(next.id);
+  const first = trackTopics(track)[0];
+  if (first) openTopic(first.id);
 }
  
 function nextTopic() {
@@ -675,16 +637,13 @@ function topicHeaderHtml(topic) {
         <h1>${escapeHtml(topic.title)}</h1>
         <p>${escapeHtml(topic.summary)}</p>
       </div>
-      <button class="btn ${state.progress[topic.id] ? "ok" : ""}" onclick="toggleComplete('${topic.id}')">
-        ${state.progress[topic.id] ? "✓ Completed" : "Mark as complete"}
-      </button>
     </div>
     <div class="stepper">
       ${stepBtn("learn", 1, "Learn the idea", "Analogy, steps, formula")}
       <span class="step-line"></span>
       ${stepBtn("lab", 2, "Try it in the lab", "Build, simulate, experiment")}
       <span class="step-line"></span>
-      ${stepBtn("quiz", 3, "Check yourself", `${(topic.quiz || []).length} quick questions`)}
+      ${stepBtn("quiz", 3, "Check yourself", `${quizQuestions(topic).length} questions`)}
     </div>`;
 }
  
@@ -694,17 +653,11 @@ function renderSidebar() {
   const count = tr => state.topics.filter(t => t.track === tr).length;
   $("trackAnalog").textContent = `Analog (${count("analog")})`;
   $("trackDigital").textContent = `Digital (${count("digital")})`;
-  const p = trackProgress(state.track);
-  const pct = p.total ? Math.round((100 * p.done) / p.total) : 0;
-  $("topicList").innerHTML = `<div class="track-progress"><div class="tp-bar"><i style="width:${pct}%"></i></div><span>${p.done}/${p.total} done</span></div>`
-    + p.list.map((t, i) => {
-    const done = !!state.progress[t.id];
-    return `<button class="topic-item ${t.id === state.topicId ? "active" : ""}" onclick="selectTopic('${t.id}')">
+  $("topicList").innerHTML = trackTopics(state.track).map((t, i) => `
+    <button class="topic-item ${t.id === state.topicId ? "active" : ""}" onclick="selectTopic('${t.id}')">
       <span class="t-num">${i + 1}</span>
       <span class="t-title">${escapeHtml(t.title)}</span>
-      <span class="chk-dot ${done ? "done" : ""}" onclick="event.stopPropagation();toggleComplete('${t.id}')" title="Mark completed">${done ? "✓" : ""}</span>
-    </button>`;
-  }).join("");
+    </button>`).join("");
 }
  
 function selectTopic(id) {
@@ -713,9 +666,7 @@ function selectTopic(id) {
   if (topic) {
     state.track = topic.track;
     if (state.mode === "home") state.mode = "lab";
-    // beginners start with the idea; completed topics open straight in the lab
-    state.subtab = state.progress[id] ? "builder" : "basics";
-    try { localStorage.setItem("cc_last_topic", id); } catch (e) { /* storage may be blocked */ }
+    state.subtab = "basics";   // every topic opens on "Learn the idea"
     state.variantId = topic.variants[0].id;
     state.boardMode = "reference";
     state.labView = defaultLabView(topic);
@@ -817,17 +768,77 @@ function renderBasicsHtml(topic) {
   `;
 }
  
-/* ================= QUIZZES ================= */
+/* ================= QUIZZES =================
+   Each topic has built-in questions (topics.py). "New AI questions" asks the AI tutor for a fresh set
+   about the same topic; the previous AI questions are sent along so the next set does not repeat them. */
+function quizQuestions(topic) {
+  return state.quizSets[topic.id] || topic.quiz || [];
+}
+
+function resetQuizAttempt(topicId) {
+  Object.keys(state.quizAnswers).forEach(k => { if (k.startsWith(topicId + "_")) delete state.quizAnswers[k]; });
+}
+
+async function generateQuiz(topicId) {
+  if (state.quizLoading[topicId]) return;
+  state.quizLoading[topicId] = true;
+  state.quizError[topicId] = "";
+  renderWorkspace();
+  try {
+    const res = await fetch("/api/quiz-generate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ topic_id: topicId, count: 8, avoid: state.quizSeen[topicId] || [] }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    state.quizSets[topicId] = data.questions;
+    state.quizSeen[topicId] = [...(state.quizSeen[topicId] || []), ...data.questions.map(q => q.q)].slice(-60);
+    resetQuizAttempt(topicId);
+    showToast(`${data.questions.length} new questions ready`);
+  } catch (err) {
+    state.quizError[topicId] = err.message || "Could not get questions from the AI";
+  }
+  state.quizLoading[topicId] = false;
+  if (state.mode === "quiz" && state.topicId === topicId) renderWorkspace();
+}
+
+function useBuiltInQuiz(topicId) {
+  delete state.quizSets[topicId];
+  resetQuizAttempt(topicId);
+  renderWorkspace();
+}
+
+function retryQuiz(topicId) {
+  resetQuizAttempt(topicId);
+  renderWorkspace();
+}
+
 function renderQuizSection(topic) {
-  const qs = topic.quiz || [];
-  const submitted = !!state.quizSubmitted[topic.id];
+  const qs = quizQuestions(topic);
+  const isAi = !!state.quizSets[topic.id];
+  const loading = !!state.quizLoading[topic.id];
+  const error = state.quizError[topic.id];
   const allDone = qs.length && qs.every((_, i) => state.quizAnswers[`${topic.id}_${i}`] !== undefined);
   const score = qs.reduce((n, q, i) => n + (state.quizAnswers[`${topic.id}_${i}`] === q.ans ? 1 : 0), 0);
   $("workspace").innerHTML = `
     <div class="panel">
       ${topicHeaderHtml(topic)}
-      <p style="color:var(--mut);margin:0 0 14px">Pick an answer for each question. You'll see the explanation straight away.${submitted ? " <b>Score saved.</b>" : ""}</p>
+      <div class="quiz-bar">
+        <div>
+          <span class="quiz-tag ${isAi ? "ai" : ""}">${isAi ? "✨ AI-generated set" : "📘 Built-in questions"}</span>
+          <span class="quiz-bar-txt">Pick an answer for each question. You'll see the explanation straight away. Nothing is saved.</span>
+        </div>
+        <div class="quiz-bar-btns">
+          ${isAi ? `<button class="btn" onclick="useBuiltInQuiz('${topic.id}')" ${loading ? "disabled" : ""}>📘 Built-in questions</button>` : ""}
+          <button class="btn primary" onclick="generateQuiz('${topic.id}')" ${loading ? "disabled" : ""}>
+            ${loading ? "⏳ Writing questions…" : isAi ? "✨ Another AI set" : "✨ New AI questions"}</button>
+        </div>
+      </div>
+      ${error ? `<p class="quiz-err">⚠️ ${escapeHtml(error)}</p>` : ""}
+      ${isAi ? `<p class="quiz-note">These questions were written by the AI just now. If an answer looks wrong, ask the tutor 💬 to explain it.</p>` : ""}
       ${qs.length === 0 ? `<p>No quiz questions for this topic yet.</p>` : ""}
+      <div style="${loading ? "opacity:.45;pointer-events:none" : ""}">
       ${qs.map((q, qi) => {
         const chosen = state.quizAnswers[`${topic.id}_${qi}`];
         const locked = chosen !== undefined;
@@ -846,45 +857,27 @@ function renderQuizSection(topic) {
           ${locked ? `<p style="margin-top:8px;font-size:13px;color:var(--accent)">💡 ${escapeHtml(q.exp)}</p>` : ""}
         </div>`;
       }).join("")}
+      </div>
       ${allDone ? `<div class="quiz-result">
         <div><b>${score} / ${qs.length} correct.</b> ${score === qs.length ? "Great work!" : "Read the explanations above, then try the lab again."}</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn" onclick="goStep('lab')">Back to the lab</button>
+          <button class="btn" onclick="retryQuiz('${topic.id}')">↻ Retry these</button>
+          <button class="btn" onclick="generateQuiz('${topic.id}')" ${loading ? "disabled" : ""}>✨ New AI questions</button>
           <button class="btn primary" onclick="nextTopic()">Next topic →</button>
         </div></div>` : ""}
     </div>
   `;
 }
- 
-async function answerQuiz(topicId, qi, oi) {
+
+/* Quizzes are instant self-checks: answers live only in this page and nothing is sent or saved. */
+function answerQuiz(topicId, qi, oi) {
   const key = `${topicId}_${qi}`;
   if (state.quizAnswers[key] !== undefined) return; // each question is answered once
   state.quizAnswers[key] = oi;
- 
-  const topic = state.topics.find(t => t.id === topicId);
-  const qs = topic?.quiz || [];
-  const allAnswered = qs.every((_, idx) => state.quizAnswers[`${topicId}_${idx}`] !== undefined);
- 
-  if (allAnswered && !state.quizSubmitted[topicId]) {
-    // Save exactly one score per completed attempt.
-    state.quizSubmitted[topicId] = true;
-    const score = qs.reduce((n, q, idx) => n + (state.quizAnswers[`${topicId}_${idx}`] === q.ans ? 1 : 0), 0);
-    try {
-      const res = await fetch(`/api/quiz/${encodeURIComponent(studentId())}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ topic_id: topicId, score, total: qs.length }),
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      showToast(`Quiz saved: ${score}/${qs.length}`);
-    } catch (err) {
-      state.quizSubmitted[topicId] = false;
-      showToast("Could not save quiz score");
-    }
-  }
   renderWorkspace();
 }
- 
+
 /* ================= STARTUP ================= */
 function bindEvents() {
   $("homeBtn").onclick = () => { state.mode = "home"; renderAll(); };
@@ -900,7 +893,6 @@ function bindEvents() {
     const first = state.topics.find(t => t.track === "digital");
     if (first) selectTopic(first.id);
   };
-  $("studentId").onchange = async () => { await loadProgress(); renderAll(); };
   $("themeBtn").onclick = toggleTheme;
   $("helpBtn").onclick = () => toggleHelpModal(true);
   $("helpClose").onclick = () => toggleHelpModal(false);
@@ -932,9 +924,8 @@ async function init() {
     $("workspace").innerHTML = `<div class="panel"><b>Could not load course topics.</b> Check that the server is running and reload the page.</div>`;
     return;
   }
-  await loadProgress();
-  const saved = localStorage.getItem("cc_last_topic");
-  if (state.topics.some(t => t.id === saved)) state.topicId = saved;
+  // The site keeps no user data; clear the "last topic" key that older versions left behind.
+  try { localStorage.removeItem("cc_last_topic"); } catch (e) { /* storage may be blocked */ }
   const topic = state.topics.find(t => t.id === state.topicId) || state.topics[0];
   state.track = topic.track;
   state.topicId = topic.id;
@@ -963,8 +954,10 @@ window.copyRefToSandbox = copyRefToSandbox;
 window.switchBoardMode = switchBoardMode;
 window.selectVariant = selectVariant;
 window.selectTopic = selectTopic;
-window.toggleComplete = toggleComplete;
 window.answerQuiz = answerQuiz;
+window.generateQuiz = generateQuiz;
+window.useBuiltInQuiz = useBuiltInQuiz;
+window.retryQuiz = retryQuiz;
 window.renderInspector = renderInspector;
 window.runCircuitSolver = runCircuitSolver;
 window.renderWorkspace = renderWorkspace;

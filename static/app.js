@@ -439,11 +439,19 @@ function startDrag(e, id) {
   state.selectedCompId = id;
   const c = activeBoard().comps.find(x => x.id === id);
   if (!c) return;
-  state.dragging = { id, ox: e.clientX - c.x, oy: e.clientY - c.y };
+  // offsets in board units, so dragging works on a board scaled down to fit a phone
+  const p = boardPoint(e);
+  state.dragging = { id, ox: p.x - c.x, oy: p.y - c.y };
   renderInspector();
   renderBoard();
 }
  
+function boardPoint(e) {
+  const svg = $("boardSvg");
+  const r = svg ? svg.getBoundingClientRect() : { left: 0, top: 0, width: BOARD_W, height: BOARD_H };
+  return { x: ((e.clientX - r.left) / r.width) * BOARD_W, y: ((e.clientY - r.top) / r.height) * BOARD_H };
+}
+
 function attachBoardEvents() {
   const svg = $("boardSvg");
   if (!svg) return;
@@ -456,17 +464,20 @@ function attachBoardEvents() {
   };
 }
  
-window.addEventListener("mousemove", e => {
+// pointer events cover mouse, touch and pen
+window.addEventListener("pointermove", e => {
   if (!state.dragging) return;
   const c = activeBoard().comps.find(x => x.id === state.dragging.id);
   if (!c) return;
-  c.x = Math.max(10, Math.min(540, Math.round((e.clientX - state.dragging.ox) / 10) * 10));
-  c.y = Math.max(10, Math.min(390, Math.round((e.clientY - state.dragging.oy) / 10) * 10));
+  const p = boardPoint(e);
+  c.x = Math.max(10, Math.min(540, Math.round((p.x - state.dragging.ox) / 10) * 10));
+  c.y = Math.max(10, Math.min(390, Math.round((p.y - state.dragging.oy) / 10) * 10));
   keepOnBoard(c);
   renderBoard();
 });
  
-window.addEventListener("mouseup", () => { state.dragging = null; });
+window.addEventListener("pointerup", () => { state.dragging = null; });
+window.addEventListener("pointercancel", () => { state.dragging = null; });
  
 /* ---------- keyboard shortcuts ---------- */
 function setupGlobalShortcuts() {

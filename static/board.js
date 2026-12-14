@@ -507,10 +507,10 @@ function renderBoard() {
       const pinColor = p.id === "g" || p.id === "n" || p.id === "p7" || p.id === "gnd" ? "#475569" : (p.id === "k" ? "#ef4444" : "#0284c7");
       const pinTextCol = c.type.startsWith("ic74") || c.type === "reg78xx" ? "#e2e8f0" : (isDark ? "#c4b5fd" : "#475569");
       part += `<circle class="pin ${state.pendingPin === key ? "selected" : ""}" cx="${p.dx}" cy="${p.dy}" r="4.8" fill="${pinColor}" stroke="#fff" stroke-width="1.3"
-                onmousedown="event.stopPropagation();clickPin('${key}')"><title>${c.id} pin ${p.label}</title></circle>
+                onpointerdown="event.stopPropagation();clickPin('${key}')"><title>${c.id} pin ${p.label}</title></circle>
               <text x="${p.dx}" y="${p.dy < 15 ? p.dy + 13 : p.dy - 7}" text-anchor="middle" font-size="8" font-weight="700" fill="${pinTextCol}">${p.label}</text>`;
     });
-    out += `<g transform="translate(${c.x},${c.y})${rot ? ` rotate(${rot} ${def.w / 2} ${def.h / 2})` : ""}" onmousedown="startDrag(event,'${c.id}')" style="cursor:move">`
+    out += `<g transform="translate(${c.x},${c.y})${rot ? ` rotate(${rot} ${def.w / 2} ${def.h / 2})` : ""}" onpointerdown="startDrag(event,'${c.id}')" style="cursor:move;touch-action:none">`
       + uprightText(part, rot) + `</g>`;
   });
  

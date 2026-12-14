@@ -125,6 +125,19 @@ const PRESETS = {
     comps:[{id:"vi",type:"ac_v",x:40,y:150,props:{vp:5,freq:1000}},{id:"d1",type:"diode",x:185,y:105,props:{vf:0.7}},{id:"rl",type:"res",x:320,y:160,props:{r:1000}},{id:"vb",type:"dc_v",x:320,y:240,props:{v:2}},{id:"vo",type:"probe",x:480,y:105,props:{}},{id:"g1",type:"gnd",x:210,y:335,props:{}}],
     wires:[{from:"vi.p",to:"d1.a",color:"#a78bfa"},{from:"d1.k",to:"rl.a",color:"#34d399"},{from:"rl.a",to:"vo.in",color:"#34d399"},{from:"rl.b",to:"vb.n",color:"#f87171"},{from:"vb.p",to:"g1.g",color:"#94a3b8"},{from:"vi.n",to:"g1.g",color:"#94a3b8"}]
   },
+  // Zener diode topic: regulator (12 V in, RS 470 Ω, 5.1 V zener, RL 1 kΩ) and 1000 Hz zener clippers (Vz 3.3 V)
+  zener_reg: {
+    comps:[{id:"v1",type:"dc_v",x:40,y:150,props:{v:12}},{id:"rs",type:"res",x:185,y:105,props:{r:470}},{id:"z1",type:"zener",x:330,y:185,props:{vz:5.1}},{id:"rl",type:"res",x:450,y:200,props:{r:1000}},{id:"vo",type:"probe",x:560,y:105,props:{}},{id:"g1",type:"gnd",x:280,y:305,props:{}}],
+    wires:[{from:"v1.p",to:"rs.a",color:"#f87171"},{from:"rs.b",to:"z1.k",color:"#34d399"},{from:"rs.b",to:"rl.a",color:"#34d399"},{from:"rs.b",to:"vo.in",color:"#34d399"},{from:"z1.a",to:"g1.g",color:"#94a3b8"},{from:"rl.b",to:"g1.g",color:"#94a3b8"},{from:"v1.n",to:"g1.g",color:"#94a3b8"}]
+  },
+  zener_clip: {
+    comps:[{id:"vi",type:"ac_v",x:40,y:150,props:{vp:5,freq:1000}},{id:"rl",type:"res",x:185,y:105,props:{r:1000}},{id:"z1",type:"zener",x:330,y:185,props:{vz:3.3}},{id:"vo",type:"probe",x:480,y:105,props:{}},{id:"g1",type:"gnd",x:220,y:305,props:{}}],
+    wires:[{from:"vi.p",to:"rl.a",color:"#a78bfa"},{from:"rl.b",to:"z1.k",color:"#34d399"},{from:"rl.b",to:"vo.in",color:"#34d399"},{from:"z1.a",to:"g1.g",color:"#94a3b8"},{from:"vi.n",to:"g1.g",color:"#94a3b8"}]
+  },
+  zener_b2b: {
+    comps:[{id:"vi",type:"ac_v",x:40,y:150,props:{vp:5,freq:1000}},{id:"rl",type:"res",x:185,y:105,props:{r:1000}},{id:"z1",type:"zener",x:330,y:150,props:{vz:3.3}},{id:"z2",type:"zener",x:330,y:240,props:{vz:3.3}},{id:"vo",type:"probe",x:480,y:105,props:{}},{id:"g1",type:"gnd",x:220,y:340,props:{}}],
+    wires:[{from:"vi.p",to:"rl.a",color:"#a78bfa"},{from:"rl.b",to:"z1.k",color:"#34d399"},{from:"rl.b",to:"vo.in",color:"#34d399"},{from:"z1.a",to:"z2.a",color:"#fbbf24"},{from:"z2.k",to:"g1.g",color:"#94a3b8"},{from:"vi.n",to:"g1.g",color:"#94a3b8"}]
+  },
   clip_shunt_pos: {
     comps:[{id:"vi",type:"ac_v",x:40,y:150,props:{vp:5,freq:1000}},{id:"rl",type:"res",x:185,y:105,props:{r:1000}},{id:"d1",type:"diode",x:330,y:185,props:{vf:0.7}},{id:"vo",type:"probe",x:480,y:105,props:{}},{id:"g1",type:"gnd",x:220,y:305,props:{}}],
     wires:[{from:"vi.p",to:"rl.a",color:"#a78bfa"},{from:"rl.b",to:"d1.a",color:"#34d399"},{from:"rl.b",to:"vo.in",color:"#34d399"},{from:"d1.k",to:"g1.g",color:"#94a3b8"},{from:"vi.n",to:"g1.g",color:"#94a3b8"}]

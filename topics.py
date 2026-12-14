@@ -211,6 +211,105 @@ TOPICS = [
         ],
     },
     {
+        "id": "zener-diode",
+        "track": "analog",
+        "title": "Zener Diode (Regulator & Clipper)",
+        "summary": "A diode made to work in reverse breakdown: it holds a fixed voltage Vz, so it can regulate a supply or clip a waveform.",
+        "analogy": "A zener is like an overflow drain in a water tank: below the drain level nothing happens, but once the water reaches it, every extra drop flows out, so the level never rises above the drain.",
+        "steps": [
+            "Forward biased (anode more positive), a zener acts like a normal diode: it conducts at about 0.7 V.",
+            "Reverse biased, a normal diode blocks. A zener also blocks until the reverse voltage reaches its breakdown voltage Vz (for example 5.1 V). Then it conducts and holds the voltage across it at Vz. This breakdown does not damage it, as long as the current stays within its rating.",
+            "Preset 1 (regulator): Vin = 12 V, series resistor RS = 470 Ω, a 5.1 V zener and RL = 1 kΩ. The zener holds Vo at 5.1 V. IR = (12 − 5.1) / 470 ≈ 14.7 mA, IL = 5.1 / 1000 = 5.1 mA, so IZ = IR − IL ≈ 9.6 mA flows through the zener.",
+            "Change Vin to 9 V or 15 V: Vo stays at about 5.1 V. The zener current changes instead, taking up the difference. That is how it regulates.",
+            "Limits: the zener needs some current to stay in breakdown. Set RL to 220 Ω: the load wants 23 mA but RS can only supply 14.7 mA, so the zener turns off and Vo drops to about 3.8 V. Set Vin to 6 V: Vo is only about 4.1 V, because Vin is too low to reach breakdown.",
+            "Preset 2 (zener clipper, 1000 Hz, Vi = 5 V peak, Vz = 3.3 V): on the positive half the zener breaks down and clips Vo at +3.3 V; on the negative half it conducts forward and clips Vo at −0.7 V.",
+            "Preset 3 (back-to-back zeners): two zeners in series, facing opposite ways. On each half, one breaks down (Vz) and the other conducts forward (0.7 V), so Vo is clipped at ±(Vz + 0.7) = ±4.0 V. Change Vz in the inspector to move both clipping levels."
+        ],
+        "formula": "Vo = Vz   |   IR = (Vin − Vz) / RS   |   IL = Vz / RL   |   IZ = IR − IL   |   Back-to-back clip level = ±(Vz + 0.7 V)",
+        "variants": [
+            {
+                "id": "zener_reg",
+                "label": "1. Zener Voltage Regulator (5.1 V)"
+            },
+            {
+                "id": "zener_clip",
+                "label": "2. Zener Clipper (+Vz / −0.7 V)"
+            },
+            {
+                "id": "zener_b2b",
+                "label": "3. Back-to-Back Zener Clipper (±(Vz + 0.7 V))"
+            }
+        ],
+        "quiz": [
+            {
+                "q": "In which bias is a zener diode used as a voltage regulator?",
+                "options": [
+                    "Forward bias",
+                    "Reverse bias, in breakdown",
+                    "No bias",
+                    "Either, it makes no difference"
+                ],
+                "ans": 1,
+                "exp": "A zener regulates in reverse breakdown, where the voltage across it stays at Vz while its current changes."
+            },
+            {
+                "q": "Vin = 12 V, RS = 470 Ω and Vz = 5.1 V. What is the current through RS?",
+                "options": [
+                    "5.1 mA",
+                    "14.7 mA",
+                    "25.5 mA",
+                    "10.9 mA"
+                ],
+                "ans": 1,
+                "exp": "IR = (Vin − Vz) / RS = (12 − 5.1) / 470 = 6.9 / 470 ≈ 14.7 mA."
+            },
+            {
+                "q": "In the same circuit RL = 1 kΩ. How much current flows through the zener?",
+                "options": [
+                    "14.7 mA",
+                    "5.1 mA",
+                    "9.6 mA",
+                    "19.8 mA"
+                ],
+                "ans": 2,
+                "exp": "IL = Vz / RL = 5.1 mA, so IZ = IR − IL = 14.7 − 5.1 = 9.6 mA."
+            },
+            {
+                "q": "The input voltage of a zener regulator rises from 12 V to 15 V. What happens?",
+                "options": [
+                    "Vo rises to about 6.4 V",
+                    "Vo stays near Vz and the zener current increases",
+                    "The zener stops conducting",
+                    "The load current doubles"
+                ],
+                "ans": 1,
+                "exp": "The extra current through RS goes into the zener, while Vo stays near Vz. The load current stays Vz / RL."
+            },
+            {
+                "q": "A zener clipper (cathode at the output) has Vz = 3.3 V and a 5 V peak input. What are the output limits?",
+                "options": [
+                    "+3.3 V and −3.3 V",
+                    "+3.3 V and −0.7 V",
+                    "+0.7 V and −3.3 V",
+                    "+5 V and −5 V"
+                ],
+                "ans": 1,
+                "exp": "Positive half: reverse breakdown clips at +Vz = +3.3 V. Negative half: the zener conducts forward and clips at −0.7 V."
+            },
+            {
+                "q": "Two 3.3 V zeners are connected back to back across the output. What is the clipping level?",
+                "options": [
+                    "±3.3 V",
+                    "±0.7 V",
+                    "±4.0 V",
+                    "±6.6 V"
+                ],
+                "ans": 2,
+                "exp": "On each half one zener is in breakdown (3.3 V) and the other is forward biased (0.7 V): 3.3 + 0.7 = 4.0 V, on both halves."
+            }
+        ]
+    },
+    {
         "id": "voltage-regulator",
         "track": "analog",
         "title": "Power Supply Design: Voltage Regulator using IC (7805)",

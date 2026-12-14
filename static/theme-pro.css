@@ -587,3 +587,11 @@ html[data-theme="dark"] .tr-v.hi { color: #4ade80; }
   .chat-head { padding: 9px 10px; }
   .chat-head-btns button { min-height: 32px; padding: 4px 7px; font-size: 11.5px; }
 }
+
+/* logic simulator on narrow screens: circuit first, then outputs + truth table, then K-maps, trace, algebra */
+@media (max-width: 1000px) {
+  .ll-layout > .sl-main, .ll-layout > .sl-side { display: contents; }
+  .ll-layout > .sl-main > * { order: 3; }
+  .ll-layout > .sl-main > .sl-stage { order: 1; }
+  .ll-layout > .sl-side > * { order: 2; }
+}

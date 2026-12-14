@@ -92,6 +92,14 @@ function renderComponentArt(c, def, sim, stroke, sw, isDark) {
           <rect x="49" y="7" width="8" height="32" rx="2" fill="#93c5fd"/>
           <text x="53" y="27" text-anchor="middle" font-size="11" font-weight="900" fill="#1e3a8a">−</text>
           <text x="35" y="27" text-anchor="middle" font-size="9.5" font-weight="800" fill="#fff">${c.props.c}µF</text>`;
+  } else if (c.type === "ind") {
+    // copper coil wound on a dark core
+    let coil = "";
+    for (let i = 0; i < 6; i++) coil += `<ellipse cx="${26 + i * 7}" cy="20" rx="4" ry="11" fill="none" stroke="#d97706" stroke-width="3"/>`;
+    g += `<line x1="4" y1="20" x2="82" y2="20" stroke="#94a3b8" stroke-width="3"/>
+          <rect x="20" y="12" width="46" height="16" rx="5" fill="#334155" stroke="${stroke}" stroke-width="${sw}"/>
+          ${coil}
+          <text x="43" y="40" text-anchor="middle" font-size="9" font-weight="800" fill="${labelFill}">${c.props.l} mH</text>`;
   } else if (c.type === "diode" || c.type === "zener") {
     const bodyFill = c.type === "zener" ? "#ea580c" : "#1e293b";
     g += `<line x1="4" y1="21" x2="82" y2="21" stroke="#94a3b8" stroke-width="3"/>
@@ -157,10 +165,10 @@ function renderComponentArt(c, def, sim, stroke, sw, isDark) {
 // parts whose direction matters: "Reverse polarity" turns them end for end
 const POLARIZED = ["diode", "zener", "led", "cap", "dc_v"];
  
-const PALETTE_CORE = ["dc_v", "ac_v", "gnd", "res", "cap", "diode", "led", "sw", "probe"];
+const PALETTE_CORE = ["dc_v", "ac_v", "gnd", "res", "cap", "ind", "diode", "led", "sw", "probe"];
 const PALETTE_WORDS = {
   dc_v: "battery supply dc voltage source", ac_v: "ac signal sine input source generator",
-  gnd: "ground earth 0v", res: "resistor ohm", cap: "capacitor farad", diode: "diode 1n4007 rectifier",
+  gnd: "ground earth 0v", res: "resistor ohm", cap: "capacitor farad", ind: "inductor coil henry choke", diode: "diode 1n4007 rectifier",
   zener: "zener diode regulator", led: "led light lamp", sw: "switch spst button", probe: "probe scope output vo",
   npn: "npn bjt transistor 2n2222", reg78xx: "regulator 7805 7809 7812 power ic",
   ic7400: "nand ic 74 chip", ic7402: "nor ic 74 chip", ic7404: "not inverter ic 74 chip",
@@ -509,8 +517,9 @@ function renderInspector() {
     fields += `<div class="insp-field"><label>Peak Input Voltage Vm (V)</label><input type="number" step="0.5" min="0.5" value="${c.props.vp}" onchange="updateProp('${c.id}','vp',+this.value)"></div>`;
     fields += `<div class="insp-field"><label>Frequency (Hz)</label><input type="number" step="10" min="1" value="${c.props.freq}" onchange="updateProp('${c.id}','freq',+this.value)"></div>`;
   }
-  if (c.type === "res") fields += `<div class="insp-field"><label>Resistance RL (Ω)</label><input type="number" step="100" min="1" value="${c.props.r}" onchange="updateProp('${c.id}','r',+this.value)"></div>`;
+  if (c.type === "res") fields += `<div class="insp-field"><label>Resistance RL (Ω)</label><input type="number" step="any" min="0.1" value="${c.props.r}" onchange="updateProp('${c.id}','r',+this.value)"></div>`;
   if (c.type === "cap") fields += `<div class="insp-field"><label>Capacitance C (µF)</label><input type="number" step="1" min="0.01" value="${c.props.c}" onchange="updateProp('${c.id}','c',+this.value)"></div>`;
+  if (c.type === "ind") fields += `<div class="insp-field"><label>Inductance L (mH)</label><input type="number" step="0.1" min="0.001" value="${c.props.l}" onchange="updateProp('${c.id}','l',+this.value)"></div>`;
   if (c.type === "diode") {
     fields += `<div class="insp-field"><label>Forward Voltage Drop Vf (V)</label><input type="number" step="0.1" value="${c.props.vf}" onchange="updateProp('${c.id}','vf',+this.value)"></div>`;
   }

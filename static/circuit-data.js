@@ -9,6 +9,7 @@ const COMP_DEFS = {
   led:    { name:"5mm LED", key:"L", cat:"Input/Out", w:76, h:48, props:{ color:"#ef4444" }, pins:[{id:"a",label:"+",dx:4,dy:24},{id:"k",label:"-",dx:72,dy:24}] },
   res:    { name:"Resistor", key:"R", cat:"Passives", w:92, h:40, props:{ r:1000 }, pins:[{id:"a",label:"1",dx:4,dy:20},{id:"b",label:"2",dx:88,dy:20}] },
   cap:    { name:"Capacitor", key:"C", cat:"Passives", w:80, h:46, props:{ c:1 }, pins:[{id:"a",label:"+",dx:4,dy:23},{id:"b",label:"-",dx:76,dy:23}] },
+  ind:    { name:"Inductor", key:"I", cat:"Passives", w:86, h:40, props:{ l:1 }, pins:[{id:"a",label:"1",dx:4,dy:20},{id:"b",label:"2",dx:82,dy:20}] },   // l in mH
   diode:  { name:"Diode", key:"D", cat:"Semiconductors", w:86, h:42, props:{ vf:0.7 }, pins:[{id:"a",label:"A",dx:4,dy:21},{id:"k",label:"K",dx:82,dy:21}] },
   zener:  { name:"Zener", key:"Z", cat:"Semiconductors", w:86, h:42, props:{ vz:5.1 }, pins:[{id:"a",label:"A",dx:4,dy:21},{id:"k",label:"K",dx:82,dy:21}] },
   npn:    { name:"NPN BJT", key:"T", cat:"Semiconductors", w:78, h:70, props:{ beta:100 }, pins:[{id:"b",label:"B",dx:4,dy:35},{id:"c",label:"C",dx:62,dy:6},{id:"e",label:"E",dx:62,dy:64}] },
@@ -177,19 +178,22 @@ const PRESETS = {
     wires:[{from:"vi.p",to:"c1.a",color:"#a78bfa"},{from:"c1.b",to:"d1.a",color:"#34d399"},{from:"c1.b",to:"rl.a",color:"#34d399"},{from:"c1.b",to:"vo.in",color:"#34d399"},{from:"d1.k",to:"vb.n",color:"#f87171"},{from:"vb.p",to:"g1.g",color:"#94a3b8"},{from:"rl.b",to:"g1.g",color:"#94a3b8"},{from:"vi.n",to:"g1.g",color:"#94a3b8"}]
   },
   doubler: {
-    comps:[{id:"vi",type:"ac_v",x:35,y:150,props:{vp:5,freq:50}},{id:"c1",type:"cap",x:160,y:115,props:{c:22}},{id:"d1",type:"diode",x:270,y:190,props:{vf:0.7}},{id:"d2",type:"diode",x:370,y:115,props:{vf:0.7}},{id:"c2",type:"cap",x:480,y:190,props:{c:22}},{id:"vo",type:"probe",x:580,y:115,props:{}},{id:"g1",type:"gnd",x:280,y:305,props:{}}],
-    wires:[{from:"vi.p",to:"c1.a",color:"#a78bfa"},{from:"c1.b",to:"d1.k",color:"#38bdf8"},{from:"c1.b",to:"d2.a",color:"#38bdf8"},{from:"d2.k",to:"c2.a",color:"#34d399"},{from:"d2.k",to:"vo.in",color:"#34d399"},{from:"d1.a",to:"g1.g",color:"#94a3b8"},{from:"c2.b",to:"g1.g",color:"#94a3b8"},{from:"vi.n",to:"g1.g",color:"#94a3b8"}]
+    comps:[{id:"vi",type:"ac_v",x:35,y:150,props:{vp:5,freq:50}},{id:"c1",type:"cap",x:160,y:115,props:{c:22}},{id:"d1",type:"diode",x:270,y:190,props:{vf:0.7}},{id:"d2",type:"diode",x:370,y:115,props:{vf:0.7}},{id:"c2",type:"cap",x:480,y:190,props:{c:22}},{id:"rl",type:"res",x:560,y:200,props:{r:22000}},{id:"vo",type:"probe",x:580,y:115,props:{}},{id:"g1",type:"gnd",x:280,y:305,props:{}}],
+    wires:[{from:"vi.p",to:"c1.a",color:"#a78bfa"},{from:"c1.b",to:"d1.k",color:"#38bdf8"},{from:"c1.b",to:"d2.a",color:"#38bdf8"},{from:"d2.k",to:"c2.a",color:"#34d399"},{from:"d2.k",to:"vo.in",color:"#34d399"},{from:"d2.k",to:"rl.a",color:"#34d399"},{from:"rl.b",to:"g1.g",color:"#94a3b8"},{from:"d1.a",to:"g1.g",color:"#94a3b8"},{from:"c2.b",to:"g1.g",color:"#94a3b8"},{from:"vi.n",to:"g1.g",color:"#94a3b8"}]
   },
+  // Multiplier presets carry a 22 kΩ load RL across Vo, so the CRO shows real ripple and droop
+  // (an unloaded multiplier just sits at the flat n·Vm − n·0.7 V).
   // Half-wave tripler (C1, D1, C2, D2, C3, D3). The textbook takes Vo = 3Vm across C1 + C3, so
   // ground sits on that end of the source (vi.p) and the probe at node C reads 3Vm directly.
   tripler: {
-    comps:[{id:"vi",type:"ac_v",x:25,y:190,props:{vp:5,freq:50}},{id:"g1",type:"gnd",x:40,y:60,props:{}},{id:"c1",type:"cap",x:150,y:90,props:{c:22}},{id:"d1",type:"diode",x:150,y:300,props:{vf:0.7}},{id:"d2",type:"diode",x:300,y:190,props:{vf:0.7}},{id:"c2",type:"cap",x:300,y:370,props:{c:22}},{id:"c3",type:"cap",x:300,y:40,props:{c:22}},{id:"d3",type:"diode",x:450,y:190,props:{vf:0.7}},{id:"vo",type:"probe",x:575,y:120,props:{}}],
-    wires:[{from:"vi.p",to:"g1.g",color:"#94a3b8"},{from:"vi.p",to:"c1.a",color:"#a78bfa"},{from:"c1.b",to:"d1.k",color:"#38bdf8"},{from:"vi.n",to:"d1.a",color:"#f472b6"},{from:"c1.b",to:"d2.a",color:"#38bdf8"},{from:"c1.b",to:"c3.a",color:"#38bdf8"},{from:"d2.k",to:"c2.a",color:"#fbbf24"},{from:"vi.n",to:"c2.b",color:"#f472b6"},{from:"d2.k",to:"d3.a",color:"#fbbf24"},{from:"c3.b",to:"d3.k",color:"#34d399"},{from:"d3.k",to:"vo.in",color:"#34d399"}]
+    comps:[{id:"vi",type:"ac_v",x:25,y:190,props:{vp:5,freq:50}},{id:"g1",type:"gnd",x:40,y:60,props:{}},{id:"c1",type:"cap",x:150,y:90,props:{c:22}},{id:"d1",type:"diode",x:150,y:300,props:{vf:0.7}},{id:"d2",type:"diode",x:300,y:190,props:{vf:0.7}},{id:"c2",type:"cap",x:300,y:370,props:{c:22}},{id:"c3",type:"cap",x:300,y:40,props:{c:22}},{id:"d3",type:"diode",x:450,y:190,props:{vf:0.7}},{id:"rl",type:"res",x:560,y:250,props:{r:22000}},{id:"vo",type:"probe",x:575,y:120,props:{}}],
+    wires:[{from:"vi.p",to:"g1.g",color:"#94a3b8"},{from:"vi.p",to:"c1.a",color:"#a78bfa"},{from:"c1.b",to:"d1.k",color:"#38bdf8"},{from:"vi.n",to:"d1.a",color:"#f472b6"},{from:"c1.b",to:"d2.a",color:"#38bdf8"},{from:"c1.b",to:"c3.a",color:"#38bdf8"},{from:"d2.k",to:"c2.a",color:"#fbbf24"},{from:"vi.n",to:"c2.b",color:"#f472b6"},{from:"d2.k",to:"d3.a",color:"#fbbf24"},{from:"c3.b",to:"d3.k",color:"#34d399"},{from:"d3.k",to:"vo.in",color:"#34d399"},{from:"d3.k",to:"rl.a",color:"#34d399"},{from:"rl.b",to:"g1.g",color:"#94a3b8"}]
   },
   // Half-wave quadrupler: the tripler plus C4 and D4; Vo = 4Vm across C2 + C4, ground at vi.n.
+  // RL goes from the output to ground.
   quadrupler: {
-    comps:[{id:"vi",type:"ac_v",x:25,y:190,props:{vp:5,freq:50}},{id:"g1",type:"gnd",x:40,y:380,props:{}},{id:"c1",type:"cap",x:150,y:90,props:{c:22}},{id:"d1",type:"diode",x:150,y:300,props:{vf:0.7}},{id:"d2",type:"diode",x:270,y:190,props:{vf:0.7}},{id:"c2",type:"cap",x:270,y:380,props:{c:22}},{id:"c3",type:"cap",x:270,y:40,props:{c:22}},{id:"d3",type:"diode",x:390,y:190,props:{vf:0.7}},{id:"d4",type:"diode",x:470,y:280,props:{vf:0.7}},{id:"c4",type:"cap",x:410,y:380,props:{c:22}},{id:"vo",type:"probe",x:580,y:330,props:{}}],
-    wires:[{from:"vi.n",to:"g1.g",color:"#94a3b8"},{from:"vi.p",to:"c1.a",color:"#a78bfa"},{from:"c1.b",to:"d1.k",color:"#38bdf8"},{from:"vi.n",to:"d1.a",color:"#94a3b8"},{from:"c1.b",to:"d2.a",color:"#38bdf8"},{from:"c1.b",to:"c3.a",color:"#38bdf8"},{from:"d2.k",to:"c2.a",color:"#fbbf24"},{from:"vi.n",to:"c2.b",color:"#94a3b8"},{from:"d2.k",to:"d3.a",color:"#fbbf24"},{from:"c3.b",to:"d3.k",color:"#34d399"},{from:"d3.k",to:"d4.a",color:"#34d399"},{from:"d2.k",to:"c4.a",color:"#fbbf24"},{from:"d4.k",to:"c4.b",color:"#f472b6"},{from:"d4.k",to:"vo.in",color:"#f472b6"}]
+    comps:[{id:"vi",type:"ac_v",x:25,y:190,props:{vp:5,freq:50}},{id:"g1",type:"gnd",x:40,y:380,props:{}},{id:"c1",type:"cap",x:150,y:90,props:{c:22}},{id:"d1",type:"diode",x:150,y:300,props:{vf:0.7}},{id:"d2",type:"diode",x:270,y:190,props:{vf:0.7}},{id:"c2",type:"cap",x:270,y:380,props:{c:22}},{id:"c3",type:"cap",x:270,y:40,props:{c:22}},{id:"d3",type:"diode",x:390,y:190,props:{vf:0.7}},{id:"d4",type:"diode",x:470,y:280,props:{vf:0.7}},{id:"c4",type:"cap",x:410,y:380,props:{c:22}},{id:"rl",type:"res",x:560,y:410,props:{r:22000}},{id:"vo",type:"probe",x:580,y:330,props:{}}],
+    wires:[{from:"vi.n",to:"g1.g",color:"#94a3b8"},{from:"vi.p",to:"c1.a",color:"#a78bfa"},{from:"c1.b",to:"d1.k",color:"#38bdf8"},{from:"vi.n",to:"d1.a",color:"#94a3b8"},{from:"c1.b",to:"d2.a",color:"#38bdf8"},{from:"c1.b",to:"c3.a",color:"#38bdf8"},{from:"d2.k",to:"c2.a",color:"#fbbf24"},{from:"vi.n",to:"c2.b",color:"#94a3b8"},{from:"d2.k",to:"d3.a",color:"#fbbf24"},{from:"c3.b",to:"d3.k",color:"#34d399"},{from:"d3.k",to:"d4.a",color:"#34d399"},{from:"d2.k",to:"c4.a",color:"#fbbf24"},{from:"d4.k",to:"c4.b",color:"#f472b6"},{from:"d4.k",to:"vo.in",color:"#f472b6"},{from:"d4.k",to:"rl.a",color:"#f472b6"},{from:"rl.b",to:"g1.g",color:"#94a3b8"}]
   },
  
   regulator_7805: {
@@ -203,6 +207,15 @@ const PRESETS = {
   rc_hpf: {
     comps:[{id:"vi",type:"ac_v",x:40,y:140,props:{vp:5,freq:200}},{id:"c1",type:"cap",x:190,y:115,props:{c:1}},{id:"r1",type:"res",x:330,y:190,props:{r:1000}},{id:"vo",type:"probe",x:480,y:115,props:{}},{id:"g1",type:"gnd",x:230,y:295,props:{}}],
     wires:[{from:"vi.p",to:"c1.a",color:"#a78bfa"},{from:"c1.b",to:"r1.a",color:"#34d399"},{from:"c1.b",to:"vo.in",color:"#34d399"},{from:"r1.b",to:"g1.g",color:"#94a3b8"},{from:"vi.n",to:"g1.g",color:"#94a3b8"}]
+  },
+  // RL filters (lab values): L = 1 mH, R = 6.28 Ω, so fc = R / (2πL) ≈ 1 kHz; the input is set to fc
+  rl_lpf: {
+    comps:[{id:"vi",type:"ac_v",x:40,y:140,props:{vp:5,freq:1000}},{id:"l1",type:"ind",x:190,y:115,props:{l:1}},{id:"r1",type:"res",x:330,y:190,props:{r:6.28}},{id:"vo",type:"probe",x:480,y:115,props:{}},{id:"g1",type:"gnd",x:230,y:295,props:{}}],
+    wires:[{from:"vi.p",to:"l1.a",color:"#a78bfa"},{from:"l1.b",to:"r1.a",color:"#34d399"},{from:"l1.b",to:"vo.in",color:"#34d399"},{from:"r1.b",to:"g1.g",color:"#94a3b8"},{from:"vi.n",to:"g1.g",color:"#94a3b8"}]
+  },
+  rl_hpf: {
+    comps:[{id:"vi",type:"ac_v",x:40,y:140,props:{vp:5,freq:1000}},{id:"r1",type:"res",x:190,y:115,props:{r:6.28}},{id:"l1",type:"ind",x:330,y:190,props:{l:1}},{id:"vo",type:"probe",x:480,y:115,props:{}},{id:"g1",type:"gnd",x:230,y:295,props:{}}],
+    wires:[{from:"vi.p",to:"r1.a",color:"#a78bfa"},{from:"r1.b",to:"l1.a",color:"#34d399"},{from:"r1.b",to:"vo.in",color:"#34d399"},{from:"l1.b",to:"g1.g",color:"#94a3b8"},{from:"vi.n",to:"g1.g",color:"#94a3b8"}]
   },
   bjt_amp: {
     comps:[{id:"v1",type:"dc_v",x:35,y:110,props:{v:12}},{id:"r1",type:"res",x:160,y:70,props:{r:33000}},{id:"r2",type:"res",x:160,y:220,props:{r:10000}},{id:"rc",type:"res",x:320,y:70,props:{r:2200}},{id:"q1",type:"npn",x:300,y:150,props:{beta:100}},{id:"re",type:"res",x:320,y:250,props:{r:470}},{id:"vo",type:"probe",x:460,y:135,props:{}},{id:"g1",type:"gnd",x:210,y:335,props:{}}],

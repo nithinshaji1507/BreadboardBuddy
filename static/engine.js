@@ -10,6 +10,8 @@
  *   diode / LED     piecewise linear: off = leakage, on = Vf in series with Ron
  *   zener           forward diode + reverse breakdown at Vz
  *   capacitor       DC: open.  Transient: backward-Euler companion (G = C/dt)
+ *   inductor        DC: short (wire).  Transient: backward-Euler companion (G = dt/L
+ *                   in parallel with the coil current from the previous step)
  *   78xx regulator  ideal output at its rated voltage (with 2 V dropout)
  *   74xx logic      digital outputs driven to 0.1 V / 4.8 V with a 20 Ω drive
  *   NPN BJT         piecewise linear: off / active (Ic = beta·Ib) / saturated (Vce = 0.2 V)
@@ -65,11 +67,13 @@ function buildNetlist(comps, wires) {
 
   const elements = [];
   const caps = [];
+  const inds = [];
   comps.forEach(c => {
     if (c.type === "gnd" || c.type === "probe" || c.type === "sw") return;
     const el = { type: c.type, id: c.id, props: c.props, n: {} };
     COMP_DEFS[c.type].pins.forEach(p => { el.n[p.id] = node(`${c.id}.${p.id}`); });
     if (c.type === "cap") { el.capIdx = caps.length; caps.push(el); }
+    if (c.type === "ind") { el.indIdx = inds.length; inds.push(el); }
     elements.push(el);
   });
 
@@ -78,6 +82,7 @@ function buildNetlist(comps, wires) {
     n: index.size,
     elements,
     caps,
+    inds,
     find,
     gnd,
     outNode: probe ? node(`${probe.id}.in`) : null,
@@ -158,6 +163,16 @@ function assemble(nl, V, ctx) {
           stampI(N.a, N.b, g * ctx.capPrev[el.capIdx]);
         } else {
           stampG(N.a, N.b, ENGINE.GLEAK);
+        }
+        break;
+      case "ind":
+        // l is in mH. Current i flows a -> b: i(now) = i(prev) + (dt / L) · v(now)
+        if (ctx.dt) {
+          const g = ctx.dt / (Math.max(1e-6, Number(P.l) || 1) * 1e-3);
+          stampG(N.a, N.b, g);
+          stampI(N.b, N.a, ctx.indPrev[el.indIdx]);
+        } else {
+          stampG(N.a, N.b, ENGINE.GS);   // DC: an inductor is just a piece of wire
         }
         break;
       case "diode":
@@ -258,7 +273,7 @@ function solvePoint(nl, ctx, guess) {
 
 /* DC operating point: capacitors open, AC source held at its peak value. */
 function solveDC(nl, vp) {
-  return solvePoint(nl, { dt: null, vin: vp, capPrev: [] }, null);
+  return solvePoint(nl, { dt: null, vin: vp, capPrev: [], indPrev: [] }, null);
 }
 
 /* Steady-state transient of the AC source. Returns one settled cycle of input and output. */
@@ -267,6 +282,7 @@ function simulateSteady(nl, freq, vp) {
   const T = 1 / freq;
   const dt = T / N;
   const capPrev = new Array(nl.caps.length).fill(0);
+  const indPrev = new Array(nl.inds.length).fill(0);
   let V = new Array(nl.n).fill(0);
   let prevOut = null;
   let cur = null;
@@ -276,11 +292,16 @@ function simulateSteady(nl, freq, vp) {
     for (let k = 0; k < N; k++) {
       const t = cyc * T + (k + 1) * dt;
       const vin = vp * Math.sin(2 * Math.PI * freq * t);
-      V = solvePoint(nl, { dt, vin, capPrev }, V);
+      V = solvePoint(nl, { dt, vin, capPrev, indPrev }, V);
       nl.caps.forEach(c => {
         const va = c.n.a >= 0 ? V[c.n.a] : 0;
         const vb = c.n.b >= 0 ? V[c.n.b] : 0;
         capPrev[c.capIdx] = va - vb;
+      });
+      nl.inds.forEach(l => {
+        const va = l.n.a >= 0 ? V[l.n.a] : 0;
+        const vb = l.n.b >= 0 ? V[l.n.b] : 0;
+        indPrev[l.indIdx] += (dt / (Math.max(1e-6, Number(l.props.l) || 1) * 1e-3)) * (va - vb);
       });
       cur.vin[k] = vin;
       cur.vout[k] = nl.outNode >= 0 ? V[nl.outNode] : 0;

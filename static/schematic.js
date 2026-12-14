@@ -19,6 +19,7 @@
     return r + " Ω";
   }
   const fmtC = c => c + " µF";
+  const fmtL = l => l + " mH";
   const fmtV = v => v + " V";
  
   /* ---------- drawing primitives ----------
@@ -73,6 +74,14 @@
   P.cap = function (p, q, lines, side) {
     const G = this.leads(p, q, 5);
     [-5, 5].forEach(s => this.g.push(`<line class="sc-part" x1="${G.at(s, -14)[0]}" y1="${G.at(s, -14)[1]}" x2="${G.at(s, 14)[0]}" y2="${G.at(s, 14)[1]}"/>`));
+    this.tag(G, lines, side);
+  };
+  // inductor: four half-circle humps between p and q
+  P.ind = function (p, q, lines, side) {
+    const G = this.leads(p, q, 22);
+    let path = `M${f(G.at(-22))}`;
+    for (let i = 1; i <= 4; i++) path += ` A5.5,5.5 0 0 1 ${f(G.at(-22 + i * 11))}`;
+    this.g.push(`<path class="sc-part" d="${path}"/>`);
     this.tag(G, lines, side);
   };
   // anode at a, cathode at k
@@ -236,6 +245,7 @@
     const side = s.side || 1;
     if (s.k === "res") d.res(p, q, [s.name || "R", fmtR(prop(s.id, "r", 1000))], side);
     else if (s.k === "cap") d.cap(p, q, [s.name || "C", fmtC(prop(s.id, "c", 10))], side);
+    else if (s.k === "ind") d.ind(p, q, [s.name || "L", fmtL(prop(s.id, "l", 1))], side);
     else if (s.k === "diode") d.diode(a, b, [s.name || "D"], side);
     else if (s.k === "bat") d.bat(a, b, [s.name || "VB", fmtV(prop(s.id, "v", 2))], side);
     else if (s.k === "zener") d.diode(a, b, [s.name || "Z", "Vz " + fmtV(prop(s.id, "vz", 5.1))], side);
@@ -302,12 +312,16 @@
     doubler: { src: AC("vi"), seq: [{ series: { k: "cap", id: "c1", name: "C1" } },
                  { branches: [[{ k: "diode", id: "d1", flip: true, name: "D1" }]] },
                  { series: { k: "diode", id: "d2", name: "D2" } },
-                 { branches: [[{ k: "cap", id: "c2", name: "C2" }]] }],
-               note: "C1 and D1 clamp the input up; D2 and C2 peak-detect it: Vo ≈ 2Vm − 1.4 V (DC)." },
+                 { branches: [[{ k: "cap", id: "c2", name: "C2" }], [R("rl", "RL")]] }],
+               note: "Vo ≈ 2Vm − 1.4 V across C2; RL draws current, so Vo sags a little and ripples." },
     rc_lpf: { src: AC("vi"), seq: [{ series: R("r1", "R") }, { branches: [[{ k: "cap", id: "c1", name: "C" }]] }],
               note: "fc = 1 / (2πRC). High frequencies are shunted to ground by C." },
     rc_hpf: { src: AC("vi"), seq: [{ series: { k: "cap", id: "c1", name: "C" } }, { branches: [[R("r1", "R")]] }],
               note: "fc = 1 / (2πRC). C blocks DC and low frequencies." },
+    rl_lpf: { src: AC("vi"), seq: [{ series: { k: "ind", id: "l1", name: "L" } }, { branches: [[R("r1", "R")]] }],
+              note: "fc = R / (2πL). XL = 2πfL grows with frequency, so L blocks high frequencies." },
+    rl_hpf: { src: AC("vi"), seq: [{ series: R("r1", "R") }, { branches: [[{ k: "ind", id: "l1", name: "L" }]] }],
+              note: "fc = R / (2πL). At low frequencies L is almost a short, pulling Vo to ground." },
   };
  
   /* ---------- hand-placed diagrams ---------- */
@@ -509,7 +523,11 @@
       d.term([560, 180]); d.text(572, 184, "−", "sc-pm", "start");
       d.g.push(`<line class="sc-arrow" x1="560" y1="104" x2="560" y2="166" marker-end="url(#scArrow)"/>`);
       d.text(572, 140, "Vo = 3Vm", "sc-out", "start");
-      return { note: "Vo is taken across C1 + C3 (Vm + 2Vm ≈ 3Vm − 3 × 0.7 V).", h: 390 };
+      // load RL across the output, from node C to ground
+      d.dot([490, 90]);
+      d.res([490, 90], [490, 180], ["RL", fmtR(prop("rl", "r", 22000))], -1);
+      d.gnd([490, 180]);
+      return { note: "Vo is across C1 + C3: ≈ 3Vm − 3 × 0.7 V unloaded; RL makes it sag and ripple.", h: 390 };
     }
     d.cap(B, Dn, ["C4", fmtC(prop("c4", "c", 22))], -1);
     d.diode(C, Dn, ["D4"], 1);
@@ -519,7 +537,11 @@
     d.term([580, 300]); d.text(580, 322, "+", "sc-pm");
     d.text(580, 268, "Vo = 4Vm", "sc-out");
     d.text(580, 284, "to ground", "sc-sub");
-    return { note: "Vo is taken across C2 + C4 (2Vm + 2Vm ≈ 4Vm − 4 × 0.7 V).", h: 390 };
+    // load RL across the output, from Vo to ground
+    d.dot([545, 300]);
+    d.res([545, 300], [545, 350], ["RL", fmtR(prop("rl", "r", 22000))], -1);
+    d.gnd([545, 350]);
+    return { note: "Vo is across C2 + C4: ≈ 4Vm − 4 × 0.7 V unloaded; RL makes it sag and ripple.", h: 390 };
   }
  
   // +5 V supply and the two input switches used by the logic diagrams
@@ -591,8 +613,8 @@
         it is drawn as a textbook ladder (like the clipper and clamper diagrams).
      2. Anything else (transistors, ICs, bridges...) is drawn as a schematic of the board itself:
         every part becomes its symbol at the same place and angle, joined by the same wires. */
-  const TWO_PIN = { res: ["a", "b"], cap: ["a", "b"], diode: ["a", "k"], zener: ["a", "k"], led: ["a", "k"], sw: ["a", "b"], dc_v: ["p", "n"] };
-  const PREFIX = { res: "R", cap: "C", diode: "D", zener: "Z", led: "LED", sw: "S", dc_v: "VB", npn: "Q", reg78xx: "U", probe: "Vo" };
+  const TWO_PIN = { res: ["a", "b"], cap: ["a", "b"], ind: ["a", "b"], diode: ["a", "k"], zener: ["a", "k"], led: ["a", "k"], sw: ["a", "b"], dc_v: ["p", "n"] };
+  const PREFIX = { res: "R", cap: "C", ind: "L", diode: "D", zener: "Z", led: "LED", sw: "S", dc_v: "VB", npn: "Q", reg78xx: "U", probe: "Vo" };
  
   function nets(comps, wires) {
     const parent = {};
@@ -689,7 +711,7 @@
     const left = new Set(els.filter(e => !series.includes(e)));
     const spec = (e, fromNet) => {
       const flip = e.n1 !== fromNet;   // pin 1 (anode, +, a) is on the far side
-      const k = { res: "res", cap: "cap", diode: "diode", zener: "zener", led: "led", sw: "sw", dc_v: "bat" }[e.c.type];
+      const k = { res: "res", cap: "cap", ind: "ind", diode: "diode", zener: "zener", led: "led", sw: "sw", dc_v: "bat" }[e.c.type];
       return { k, id: e.c.id, name: names[e.c.id], flip };
     };
  
@@ -742,6 +764,13 @@
       const m = (x1 + x2) / 2;
       return L(x1, y, m - 5, y) + L(m + 5, y, x2, y) + L(m - 5, y - 13, m - 5, y + 13, "sc-part") + L(m + 5, y - 13, m + 5, y + 13, "sc-part")
         + T(m - 14, y - 6, "+", "sc-pm") + T(m, y - 17, nm) + T(m, y + 27, fmtC(v.c), "sc-sub");
+    });
+    else if (c.type === "ind") two((x1, x2, y) => {
+      const m = (x1 + x2) / 2;
+      let path = `M${m - 22},${y}`;
+      for (let i = 1; i <= 4; i++) path += ` A5.5,5.5 0 0 1 ${m - 22 + i * 11},${y}`;
+      return L(x1, y, m - 22, y) + L(m + 22, y, x2, y) + `<path class="sc-part" d="${path}"/>`
+        + T(m, y - 12, nm) + T(m, y + 22, fmtL(v.l), "sc-sub");
     });
     else if (["diode", "zener", "led"].includes(c.type)) two((x1, x2, y) => {
       const m = (x1 + x2) / 2, col = c.type === "led" ? ` style="fill:${ledType(v.color).hex}"` : "";

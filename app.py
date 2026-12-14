@@ -210,7 +210,8 @@ How to answer:
 - When the student asks about their circuit, use the live board and simulation data below: name the exact parts \
 (by id), pins and values, and say what to change.
 - Use Markdown: short paragraphs, **bold** for key terms, bullet or numbered lists for steps, `code` for pin names, \
-and plain-text formulas like Vo = Vi − 0.7 V.
+and plain-text formulas like Vo = Vi − 0.7 V. Never use LaTeX or $ signs (write m0, √(LC), X', not $m_0$ or \\sqrt); \
+the page cannot render it.
 - If you are not sure, say so. Never invent measurements that are not in the data.
  
 How the website works (use when guiding them):
@@ -438,6 +439,7 @@ Write {count} NEW questions that test real understanding of this topic, not triv
 - one question on a common mistake or misconception
 Each question has exactly 4 options. Wrong options must be believable mistakes a student might make, \
 not silly answers. Exactly one option is correct. Do not use "All of the above" or "None of the above".
+Use plain text only: no LaTeX, no $ signs, no Markdown. Write m0, Σm(1, 3), A', √(LC), 10³ the way they look on paper.
 
 Do NOT repeat or reword these questions the student has already seen:
 {avoid}

@@ -493,15 +493,24 @@
     dig_full_adder(d) { return icGate(d, "xor", "7486", ["1", "2", "3"], "Sum = A ⊕ B"); },
     dig_7483(d) {
       inputSwitches(d);
-      d.box(300, 130, 120, 110, "7483", "");
-      d.text(360, 206, "4-bit adder", "sc-sub");
-      d.wire([200, 136], [200, 160], [300, 160]);
-      d.wire([120, 136], [120, 200], [300, 200]);
-      d.text(306, 156, "A1", "sc-pin", "start"); d.text(306, 196, "B1", "sc-pin", "start");
-      d.text(360, 256, "A2, B2, C0 tied to 0", "sc-sub");
-      d.text(414, 176, "S2", "sc-pin", "end");
-      outputLed(d, [420, 180]);
-      return "A1 + B1 = 1 + 1 = 10₂, so S2 goes high. VCC = pin 5, GND = pin 12.";
+      d.box(270, 130, 120, 110, "7483", "");
+      d.text(330, 222, "4-bit adder", "sc-sub");
+      d.wire([200, 136], [200, 160], [270, 160]);
+      d.wire([120, 136], [120, 200], [270, 200]);
+      d.text(276, 164, "A1", "sc-pin", "start"); d.text(276, 204, "B1", "sc-pin", "start");
+      d.text(330, 256, "A2, B2, C0 tied to 0", "sc-sub");
+      d.text(384, 154, "S2", "sc-pin", "end"); d.text(384, 209, "S1", "sc-pin", "end");
+      const outLed = (y, x, rid, lid, name, side) => {
+        d.res([390, y], [x - 20, y], ["R", fmtR(prop(rid, "r", 330))]);
+        d.wire([x - 20, y], [x, y]);
+        const t = ledType(prop(lid, "color", "#22c55e"));
+        d.diode([x, y], [x, 262], [name, t.name], side, t.hex);
+      };
+      outLed(150, 555, "r1", "led1", "S2", 1);
+      outLed(205, 470, "r2", "led2", "S1", -1);
+      d.wire([470, 262], [555, 262]);
+      d.gnd([470, 262]);
+      return "A1 + B1 in binary: 0 + 1 = 01 (S1 on), 1 + 1 = 10 (S2 on, S1 off). VCC = pin 5, GND = pin 12.";
     },
   };
  

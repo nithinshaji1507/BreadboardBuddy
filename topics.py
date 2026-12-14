@@ -677,7 +677,7 @@ TOPICS = [
             "Comparators: equality bit Ei = (Ai ⊕ Bi)'. A = B when all Ei = 1; A > B is decided by the highest bit that differs (A3B3' + E3A2B2' + E3E2A1B1' + E3E2E1A0B0'). Try the 1-bit and 2-bit comparators.",
             "2 × 2 multiplier: AND gates make the partial products A0B0, A1B0, A0B1, A1B1, and half adders add the middle columns. 11 × 11 = 1001.",
             "Incrementer: a chain of half adders with 1 added at the LSB. Decrementer: add 1111 (−1 in 2's complement).",
-            "74LS83 (7483) on the 📘 Ready-made circuit: pin 5 = VCC (+5 V), pin 12 = GND, C0 on pin 13, C4 on pin 14.",
+            "74LS83 (7483) on the 📘 Ready-made circuit: pin 5 = VCC (+5 V), pin 12 = GND, C0 on pin 13 (tied to 0 here), C4 on pin 14. Switches A and B feed A1 and B1; the yellow LED is S1 and the green LED is S2, so 1 + 1 lights only S2 (binary 10).",
         ],
         "formula": "Ripple delay = 2n·Tp   |   Pi = Ai ⊕ Bi, Gi = Ai·Bi, Ci+1 = Gi + Pi·Ci   |   A − B = A + B' + 1   |   Ei = (Ai ⊕ Bi)'",
         "variants": [{"id": "dig_7483", "label": "7483 4-Bit Binary Adder IC"}],

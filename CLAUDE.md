@@ -58,7 +58,10 @@ Interactive electronics teaching website for first-year engineering students
 - Keep debug off and host 127.0.0.1 by default. Never commit .env.
 - The site stores no user data: walk in, learn, leave. No accounts or student IDs, no progress tracking,
   no saved quiz scores, no database. Quizzes are instant self-checks that live only in the open page.
-  The only thing kept in the browser is the light/dark theme choice (localStorage "cc_theme").
+  The only things kept in the browser are display settings: theme (localStorage "cc_theme":
+  light / dark / ultra) and accent colour ("cc_accent", a hex). Settings live in the gear dialog (app.js applyTheme /
+  applyAccent); custom accents are pushed lighter/darker until they reach 4.5:1 on the page background.
+  Ultra dark keeps data-theme="dark" and adds class "ultra" on <html> (black modules, dot grid, neon edges).
   The AI tutor and quiz generator send the question and page context to the AI provider but store nothing.
 - The AI tutor answers educational questions only (electronics first, any academic subject allowed).
   Off-topic, creative/role-play and "ignore your rules" requests get a short refusal that points back to

@@ -242,3 +242,58 @@ header .top-controls { margin-left: auto; display: flex; align-items: center; ga
   }
   svg#boardSvg:active { cursor: grabbing; }
 }
+
+/* ---------- settings dialog ---------- */
+.modal-bg { background: rgba(0,0,0,.62); backdrop-filter: blur(2px); }
+.set-card { max-width: 480px; padding: 20px 22px 18px; }
+.set-head { display: flex; align-items: center; justify-content: space-between; }
+.set-head h2 { margin: 0; font-size: 20px; }
+.set-sec { margin-top: 18px; }
+.set-sec h3 { font-size: 14.5px; margin: 0 0 8px; }
+.set-note { margin: 0 0 10px; font-size: 13px; color: var(--mut); }
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.seg button { padding: 10px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--raised); color: var(--fg); font-weight: 600; font-size: 13.5px; }
+.seg button.on { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.swatch { display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--raised); color: var(--fg); font-size: 12.5px; font-weight: 500; }
+.swatch span { width: 16px; height: 16px; border-radius: 50%; background: var(--sw); flex: none; box-shadow: inset 0 0 0 1px rgba(0,0,0,.25); }
+.swatch.on { border-color: var(--fg); box-shadow: inset 0 0 0 1px var(--fg) !important; }
+.hex-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+.hex-row label { font-size: 13px; font-weight: 600; margin-right: 2px; }
+.hex-prev { width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line); background: var(--accent); flex: none; }
+.hex-row input { width: 112px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); font-family: var(--font-mono); font-size: 13.5px; text-transform: uppercase; }
+.hex-row .btn { padding: 8px 14px; }
+.set-err { min-height: 18px; margin: 8px 0 0; font-size: 12.5px; color: var(--mut); }
+@media (max-width: 640px) {
+  .swatches { grid-template-columns: repeat(2, 1fr); }
+  .seg button { padding: 12px 4px; }
+  .hex-row input { flex: 1 1 100px; }
+}
+
+/* ---------- ultra dark: pure black, fine dot matrix, neon edges in the accent colour ---------- */
+html.ultra {
+  --bg: #000000; --card: #000000; --raised: #0A0A0A; --sub-bg: #050505; --board: #000000;
+  --mut: #A3ACB8; --scope-bg: #000000; --scope-bg-2: #000000; --trace: #141414; --dot: #1C1C1C;
+  --kbd-bg: #000000; --kbd-bd: #333333;
+  --neon-c: var(--neon, var(--accent));
+  --line: color-mix(in srgb, var(--neon-c) 32%, #161616);
+  --glow: 0 0 0 1px color-mix(in srgb, var(--neon-c) 18%, transparent), 0 0 16px -4px color-mix(in srgb, var(--neon-c) 55%, transparent);
+}
+html.ultra body {
+  background-color: #000;
+  background-image: radial-gradient(rgba(255,255,255,.10) .7px, transparent 1px);
+  background-size: 14px 14px; background-attachment: fixed;
+}
+html.ultra .sidebar, html.ultra .panel, html.ultra .canvas-wrap, html.ultra .box, html.ultra .chat-dock,
+html.ultra .modal-card, html.ultra .lp-hero, html.ultra .lp-scope, html.ultra .chat-fab, html.ultra .toast {
+  background: #000 !important;
+  border-color: color-mix(in srgb, var(--neon-c) 55%, transparent) !important;
+  box-shadow: var(--glow) !important;
+}
+html.ultra header.lab-nav { background: #000; border-bottom-color: color-mix(in srgb, var(--neon-c) 45%, transparent); box-shadow: 0 6px 18px -12px var(--neon-c); }
+html.ultra .lp-hero-bg { background-image: radial-gradient(#222 .8px, transparent 1.1px); background-size: 14px 14px; }
+html.ultra .btn.primary { box-shadow: 0 0 14px -3px var(--neon-c) !important; }
+html.ultra .lp-tool:hover, html.ultra .lp-track li button:hover { background: #050505; }
+html.ultra .chat-head { background: #000; }
+html.ultra .msg.bot, html.ultra .msg.ai, html.ultra .chip, html.ultra .btn:not(.primary), html.ultra .seg button:not(.on), html.ultra .swatch { background: #0A0A0A; }
+@media (prefers-reduced-motion: reduce) { html.ultra * { transition: none !important; } }

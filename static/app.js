@@ -45,6 +45,7 @@ function toggleHelpModal(open) {
 const ICO = d => `<svg class="ico" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true">${d}</svg>`;
 const ICON = {
   sun: ICO('<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>'),
+  gear: ICO('<circle cx="12" cy="12" r="3"/><path d="M19.4 13.5a7.6 7.6 0 0 0 0-3l2-1.6-2-3.4-2.4 1a7.5 7.5 0 0 0-2.6-1.5L14 2.5h-4l-.4 2.5A7.5 7.5 0 0 0 7 6.5l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 3l-2 1.6 2 3.4 2.4-1a7.5 7.5 0 0 0 2.6 1.5l.4 2.5h4l.4-2.5a7.5 7.5 0 0 0 2.6-1.5l2.4 1 2-3.4z"/>'),
   moon: ICO('<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/>'),
   book: ICO('<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v15H5.5A1.5 1.5 0 0 0 4 20.5zM20 5.5A1.5 1.5 0 0 0 18.5 4H13v15h5.5a1.5 1.5 0 0 1 1.5 1.5z"/>'),
   flask: ICO('<path d="M9.5 3.5h5M10.5 3.5v5.5L5 19a1.3 1.3 0 0 0 1.2 1.5h11.6A1.3 1.3 0 0 0 19 19l-5.5-10V3.5M7.5 14.5h9"/>'),
@@ -61,28 +62,116 @@ const ICON = {
   bits: ICO('<path d="M3 16h3V8h4v8h4V8h4v8h3"/>'),
 };
 
-/* ================= THEME ================= */
-function toggleTheme() {
+/* ================= THEME + ACCENT =================
+   Themes: light, dark (default), ultra (pure black). Ultra keeps data-theme="dark" so every dark rule
+   still applies, plus the "ultra" class on <html>. Saved in the browser only: cc_theme and cc_accent. */
+const THEME_BG = { light: "#F7F7F5", dark: "#0B0D10", ultra: "#000000" };
+const ACCENTS = [
+  ["Amber", "#F5A524"], ["Cyan", "#22D3EE"], ["Green", "#22C55E"], ["Blue", "#60A5FA"],
+  ["Violet", "#A78BFA"], ["Pink", "#F472B6"], ["Red", "#F87171"], ["Lime", "#A3E635"],
+];
+function currentTheme() { return localStorage.getItem("cc_theme") || "dark"; }
+
+function applyTheme(t) {
+  if (!THEME_BG[t]) t = "dark";
   const html = document.documentElement;
-  const next = html.getAttribute("data-theme") === "dark" ? "light" : "dark";
-  html.setAttribute("data-theme", next);
-  setThemeIcon(next);
-  localStorage.setItem("cc_theme", next);
+  html.setAttribute("data-theme", t === "light" ? "light" : "dark");
+  html.classList.toggle("ultra", t === "ultra");
+  localStorage.setItem("cc_theme", t);
+  setThemeIcon(t);
+  applyAccent();
+  document.querySelectorAll("[data-theme-pick]").forEach(b => {
+    b.classList.toggle("on", b.dataset.themePick === t); b.setAttribute("aria-checked", b.dataset.themePick === t);
+  });
   if (state.mode === "lab" && state.subtab === "builder") { renderBoard(); renderScope(); }
 }
- 
-function initTheme() {
-  const saved = localStorage.getItem("cc_theme") || "dark";
-  document.documentElement.setAttribute("data-theme", saved);
-  setThemeIcon(saved);
-}
+function toggleTheme() { applyTheme(currentTheme() === "light" ? "dark" : "light"); }
+function initTheme() { applyTheme(currentTheme()); $("settingsBtn").innerHTML = ICON.gear; }
 function setThemeIcon(theme) {
   const b = $("themeBtn");
-  b.innerHTML = theme === "dark" ? ICON.sun : ICON.moon;
-  b.title = theme === "dark" ? "Switch to light theme" : "Switch to dark theme";
+  b.innerHTML = theme === "light" ? ICON.moon : ICON.sun;
+  b.title = theme === "light" ? "Switch to dark theme" : "Switch to light theme";
   b.setAttribute("aria-label", b.title);
 }
- 
+
+/* colour maths for readable accents (WCAG relative luminance) */
+function hexRgb(h) { const n = parseInt(h.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+function rgbHex(c) { return "#" + c.map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, "0")).join("").toUpperCase(); }
+function lum(h) { return hexRgb(h).map(v => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; })
+  .reduce((s, v, i) => s + v * [.2126, .7152, .0722][i], 0); }
+function contrast(a, b) { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); }
+function mixHex(a, b, t) { const p = hexRgb(a), q = hexRgb(b); return rgbHex(p.map((v, i) => v + (q[i] - v) * t)); }
+/* Push the colour toward white (dark themes) or black (light theme) until it reads at 4.5:1 on the page. */
+function readableAccent(hex, bg) {
+  const toward = lum(bg) > .5 ? "#000000" : "#FFFFFF";
+  let c = hex;
+  for (let t = .05; contrast(c, bg) < 4.5 && t <= 1; t += .05) c = mixHex(hex, toward, t);
+  return c;
+}
+function normHex(v) {
+  v = (v || "").trim().replace(/^#?/, "#");
+  if (/^#[0-9a-f]{3}$/i.test(v)) v = "#" + v.slice(1).split("").map(x => x + x).join("");
+  return /^#[0-9a-f]{6}$/i.test(v) ? v.toUpperCase() : null;
+}
+function applyAccent() {
+  const st = document.documentElement.style, hex = normHex(localStorage.getItem("cc_accent"));
+  const props = ["--accent", "--accent-2", "--accent-hover", "--accent-bg", "--on-accent", "--neon"];
+  if (!hex) { props.forEach(p => st.removeProperty(p)); }
+  else {
+    const t = currentTheme(), bg = THEME_BG[t] || THEME_BG.dark, light = t === "light";
+    const acc = readableAccent(hex, bg);
+    const on = contrast(acc, "#000000") >= contrast(acc, "#FFFFFF") ? "#0B0D10" : "#FFFFFF";
+    const [r, g, b2] = hexRgb(acc);
+    st.setProperty("--accent", acc); st.setProperty("--accent-2", acc);
+    st.setProperty("--accent-hover", mixHex(acc, light ? "#000000" : "#FFFFFF", .14));
+    st.setProperty("--accent-bg", `rgba(${r},${g},${b2},${light ? .1 : .14})`);
+    st.setProperty("--on-accent", on);
+    st.setProperty("--neon", acc);
+  }
+  renderSettings();
+}
+function setAccent(hex) {
+  if (hex) localStorage.setItem("cc_accent", hex); else localStorage.removeItem("cc_accent");
+  applyAccent();
+}
+
+/* settings dialog */
+function renderSettings() {
+  const box = $("setSwatches"); if (!box) return;
+  const cur = normHex(localStorage.getItem("cc_accent"));
+  box.innerHTML = ACCENTS.map(([name, hex], i) => {
+    const on = cur ? cur === hex : i === 0;
+    return `<button type="button" class="swatch${on ? " on" : ""}" role="radio" aria-checked="${on}" title="${name} ${hex}"
+      aria-label="${name}" style="--sw:${hex}" onclick="setAccent(${i ? `'${hex}'` : "null"})"><span></span>${name}</button>`;
+  }).join("");
+  $("setHexPrev").style.background = cur || "var(--accent)";
+  if (document.activeElement !== $("setHex")) $("setHex").value = cur && !ACCENTS.some(a => a[1] === cur) ? cur : "";
+}
+function toggleSettings(open) {
+  $("settingsModal").classList.toggle("open", open);
+  if (open) { renderSettings(); $("setErr").textContent = ""; setTimeout(() => $("settingsClose").focus(), 0); }
+  else $("settingsBtn").focus();
+}
+function initSettings() {
+  $("settingsBtn").onclick = () => toggleSettings(true);
+  $("settingsClose").onclick = () => toggleSettings(false);
+  $("settingsModal").onclick = e => { if (e.target === $("settingsModal")) toggleSettings(false); };
+  document.querySelectorAll("[data-theme-pick]").forEach(b => b.onclick = () => applyTheme(b.dataset.themePick));
+  $("setHex").oninput = () => { const h = normHex($("setHex").value); if (h) $("setHexPrev").style.background = h; };
+  $("setHexForm").onsubmit = e => {
+    e.preventDefault();
+    const h = normHex($("setHex").value);
+    if (!h) { $("setErr").textContent = "Enter a hex colour like #22D3EE or #2DE."; return; }
+    $("setErr").textContent = ""; setAccent(h);
+    const used = document.documentElement.style.getPropertyValue("--accent").trim();
+    if (used && used !== h) $("setErr").textContent = `Shown as ${used} here so text stays readable on this background.`;
+  };
+  $("setReset").onclick = () => { $("setHex").value = ""; $("setErr").textContent = ""; setAccent(null); };
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && $("settingsModal").classList.contains("open")) toggleSettings(false);
+  });
+}
+
 /* ================= AI TUTOR CHAT =================
    A real conversation: every message goes to the server with the earlier messages and the live
    page state; the reply streams in piece by piece and is shown as formatted Markdown. */
@@ -1081,6 +1170,7 @@ function bindEvents() {
  
 async function init() {
   initTheme();
+  initSettings();
   bindEvents();
   setupGlobalShortcuts();
   try {

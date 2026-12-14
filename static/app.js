@@ -663,6 +663,7 @@ function renderHome() {
         <div class="tip"><b>Shortcuts are optional.</b> Every action also has a button.</div>
         <div class="tip"><b>No sign-up, nothing saved.</b> Open any topic, learn, and leave whenever you like.</div>
       </div>
+      <footer class="credits">Made by <b>Nithin Shaji</b>, <b>Sandeep G</b> and <b>Mythrayan Varma D</b></footer>
     </section>`;
 }
  

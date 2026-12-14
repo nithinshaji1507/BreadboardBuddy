@@ -595,3 +595,7 @@ html[data-theme="dark"] .tr-v.hi { color: #4ade80; }
   .ll-layout > .sl-main > .sl-stage { order: 1; }
   .ll-layout > .sl-side > * { order: 2; }
 }
+
+/* home page credits */
+.credits { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--line); text-align: center; font-size: 13px; color: var(--mut); }
+.credits b { color: var(--fg); font-weight: 700; }

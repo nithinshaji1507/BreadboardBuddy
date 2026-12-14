@@ -6,10 +6,15 @@ import json
 import logging
 import os
 import random
+import threading
+import time
 import urllib.error
 import urllib.request
  
+from collections import deque
+
 from flask import Flask, Response, jsonify, request, stream_with_context
+from werkzeug.middleware.proxy_fix import ProxyFix
  
 from topics import TOPICS, TOPIC_BY_ID
  
@@ -36,6 +41,11 @@ def load_env_file(path):
 load_env_file(os.path.join(BASE_DIR, ".env"))
  
 app = Flask(__name__, static_folder=os.path.join(BASE_DIR, "static"), static_url_path="/static")
+app.config["MAX_CONTENT_LENGTH"] = 512 * 1024   # chat context and history are small; refuse huge bodies
+# Hosts such as Render put one proxy in front of the app: trust its X-Forwarded-For / -Proto so
+# request.remote_addr is the visitor's IP (used by the rate limiter). Off by default for local runs.
+if os.environ.get("BEHIND_PROXY") == "1":
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("breadboardbuddy")
  
@@ -60,7 +70,45 @@ def as_list(v, limit=MAX_CTX_ITEMS):
     return v[:limit] if isinstance(v, list) else []
  
  
+# ---------------------------------------------------------------- rate limits
+# The AI endpoints spend the site owner's API quota, so each visitor IP gets a few requests per
+# minute. Counts live in memory (nothing is stored), per server process. A whole class behind one
+# college IP shares the limit, so the numbers are generous and can be changed with env vars.
+RATE_LIMITS = {
+    "chat": int(os.environ.get("RATE_CHAT_PER_MIN", "30")),
+    "quiz": int(os.environ.get("RATE_QUIZ_PER_MIN", "10")),
+}
+_hits = {}
+_hits_lock = threading.Lock()
+
+
+def rate_limited(bucket):
+    """True if this visitor has used up the per-minute allowance for `bucket`."""
+    limit = RATE_LIMITS.get(bucket, 0)
+    if limit <= 0:
+        return False
+    now = time.monotonic()
+    key = (bucket, request.remote_addr or "?")
+    with _hits_lock:
+        q = _hits.setdefault(key, deque())
+        while q and now - q[0] > 60:
+            q.popleft()
+        if len(q) >= limit:
+            return True
+        q.append(now)
+        if len(_hits) > 5000:   # forget idle visitors so memory stays small
+            for k in [k for k, v in _hits.items() if not v or now - v[-1] > 60]:
+                del _hits[k]
+    return False
+
+
 # ---------------------------------------------------------------- API
+@app.route("/healthz")
+def healthz():
+    """Health check for the host (Render's healthCheckPath)."""
+    return jsonify({"ok": True})
+
+
 @app.route("/api/topics")
 def api_topics():
     return jsonify(TOPICS)
@@ -332,6 +380,8 @@ def build_local_tutor_reply(message, topic, ctx):
 @app.route("/api/chat", methods=["POST"])
 def api_chat():
     """Streams the reply as newline-separated JSON: {"t": "text"} pieces, then {"done": true, "source": ...}."""
+    if rate_limited("chat"):
+        return bad("You're sending messages very quickly. Wait a minute, then ask again.", 429)
     data = json_body()
     message = str(data.get("message") or "").strip()[:MAX_MESSAGE_CHARS]
     if not message:
@@ -441,6 +491,8 @@ def parse_quiz(text):
 
 @app.route("/api/quiz-generate", methods=["POST"])
 def api_quiz_generate():
+    if rate_limited("quiz"):
+        return bad("Too many new question sets in a minute. Wait a minute, then try again.", 429)
     data = json_body()
     topic = TOPIC_BY_ID.get(data.get("topic_id"))
     if topic is None:

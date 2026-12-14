@@ -5,6 +5,10 @@ Interactive electronics teaching website for first-year engineering students
 
 ## Run
 - `python app.py`, then open http://127.0.0.1:5000. Hard refresh with Ctrl+F5 after JS/CSS changes.
+- Deploy: Render free plan via render.yaml (Blueprint). gunicorn, 1 worker / 8 threads, health check /healthz,
+  Python from .python-version, deps pinned in requirements.txt. On Render the key is set in the dashboard
+  (GEMINI_API_KEY), not .env. BEHIND_PROXY=1 makes rate limits see real visitor IPs.
+- AI endpoints are rate limited per visitor IP (RATE_CHAT_PER_MIN=30, RATE_QUIZ_PER_MIN=10, in memory).
 - AI tutor keys go in `.env` (never commit it):
   GEMINI_API_KEY=..., GEMINI_MODEL=gemini-3.5-flash-lite  (or ANTHROPIC_API_KEY=...)
 

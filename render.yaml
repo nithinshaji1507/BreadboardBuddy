@@ -1,0 +1,20 @@
+# Render Blueprint: one free Python web service.
+# Deploy: push this repo to GitHub, then in Render choose New > Blueprint and pick the repo.
+# Render asks for GEMINI_API_KEY once, when the Blueprint is first created (sync: false).
+services:
+  - type: web
+    name: breadboardbuddy
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    # 1 worker keeps memory low on the 512 MB free plan and keeps the in-memory rate limits exact;
+    # 8 threads let several AI replies stream at once. 120 s covers the 90 s AI request timeout.
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 8 --timeout 120
+    healthCheckPath: /healthz
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: BEHIND_PROXY
+        value: "1"

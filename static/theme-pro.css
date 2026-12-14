@@ -559,3 +559,17 @@ html[data-theme="dark"] .tr-v.hi { color: #4ade80; }
   h1, .topic-title { font-size: 22px; }
   .modal-card { width: calc(100vw - 24px); max-height: 85vh; overflow: auto; }
 }
+
+/* tutor replies: no text spilling out of the bubble, readable tables */
+.msg { overflow-wrap: anywhere; word-break: normal; }
+.msg.bot { white-space: normal; }
+.msg .md-table { overflow-x: auto; margin: 4px 0 8px; }
+.msg table { border-collapse: collapse; font-size: 12px; min-width: 100%; }
+.msg th, .msg td { border: 1px solid var(--line); padding: 5px 7px; text-align: left; vertical-align: top; overflow-wrap: normal; }
+.msg th { background: var(--sub-bg); }
+.msg sub, .msg sup { font-size: 75%; line-height: 0; }
+@media (max-width: 640px) {
+  .chat-dock, .chat-dock.wide { right: 8px; left: 8px; width: auto; max-width: none; bottom: 70px; height: 75vh; }
+  .chat-fab { bottom: 12px; right: 12px; padding: 10px 14px; }
+  .msg { max-width: 94%; font-size: 13.5px; }
+}

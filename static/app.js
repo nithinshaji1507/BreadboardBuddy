@@ -222,26 +222,64 @@ function appendChatMsg(role, text, extraClass) {
  
 function autoGrow(t) { t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 140) + "px"; }
  
+/* The AI sometimes writes LaTeX ($\eta$, $V_m$, \frac{a}{b}) even though it is told not to.
+   Turn it into plain symbols, with <sub>/<sup> for indices (input is already HTML-escaped). */
+const LATEX_SYMBOLS = { alpha: "α", beta: "β", gamma: "γ", delta: "δ", Delta: "Δ", eta: "η", theta: "θ", lambda: "λ",
+  mu: "µ", pi: "π", rho: "ρ", sigma: "σ", Sigma: "Σ", tau: "τ", phi: "φ", omega: "ω", Omega: "Ω", times: "×",
+  cdot: "·", approx: "≈", neq: "≠", ne: "≠", le: "≤", leq: "≤", ge: "≥", geq: "≥", pm: "±", infty: "∞",
+  rightarrow: "→", to: "→", Rightarrow: "⇒", leftrightarrow: "↔", oplus: "⊕", odot: "⊙", degree: "°", circ: "°",
+  overline: "", bar: "", quad: " ", qquad: "  ", left: "", right: "" };
+function latexToText(t) {
+  let prev;
+  do {
+    prev = t;
+    t = t.replace(/\\(?:text|mathrm|mathbf|textbf|operatorname)\{([^{}]*)\}/g, "$1")
+      .replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g, "($1)/($2)")
+      .replace(/\\sqrt\{([^{}]*)\}/g, "√($1)")
+      .replace(/_\{([^{}]*)\}/g, "<sub>$1</sub>").replace(/\^\{([^{}]*)\}/g, "<sup>$1</sup>");
+  } while (t !== prev);
+  return t.replace(/\\([A-Za-z]+)/g, (m, w) => (w in LATEX_SYMBOLS ? LATEX_SYMBOLS[w] : w))
+    .replace(/_([A-Za-z0-9])/g, "<sub>$1</sub>").replace(/\^([A-Za-z0-9])/g, "<sup>$1</sup>")
+    .replace(/[{}]/g, "").replace(/\\,|\\;|\\!/g, " ");
+}
+
 /* small, safe Markdown renderer: everything is escaped first, then formatting is added */
 function renderMarkdown(src) {
   const esc = t => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const inline = t => esc(t)
+    .replace(/\$\$([^$]+)\$\$|\$([^$\n]+)\$|\\\((.+?)\\\)/g, (m, a, b, c) => latexToText(a || b || c))
+    .replace(/\\([A-Za-z]+)/g, (m, w) => (w in LATEX_SYMBOLS ? LATEX_SYMBOLS[w] : m))
     .replace(/`([^`]+)`/g, "<code>$1</code>")
     .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
     .replace(/(^|[^*\w])\*([^*\n]+)\*(?!\w)/g, "$1<i>$2</i>")
     .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
   const out = [];
-  let list = null, para = [];
+  let list = null, para = [], table = null;
   const flushPara = () => { if (para.length) { out.push(`<p>${para.map(inline).join("<br>")}</p>`); para = []; } };
+  const cells = l => l.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(c => c.trim());
+  const flushTable = () => {
+    if (!table) return;
+    const [head, ...rows] = table;
+    out.push(`<div class="md-table"><table><thead><tr>${head.map(c => `<th>${inline(c)}</th>`).join("")}</tr></thead>`
+      + `<tbody>${rows.map(r => `<tr>${r.map(c => `<td>${inline(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`);
+    table = null;
+  };
   const flushList = () => { if (list) { out.push(`<${list.tag}>${list.items.map(i => `<li>${inline(i)}</li>`).join("")}</${list.tag}>`); list = null; } };
   const parts = String(src || "").split(/```/);
   parts.forEach((chunk, k) => {
     if (k % 2 === 1) {   // fenced code block
-      flushPara(); flushList();
+      flushPara(); flushList(); flushTable();
       out.push(`<pre><code>${esc(chunk.replace(/^[a-z]*\n/, ""))}</code></pre>`);
       return;
     }
     chunk.split("\n").forEach(line => {
+      if (/^\s*\|.*\|\s*$/.test(line)) {          // Markdown table row
+        flushPara(); flushList();
+        if (/^\s*\|[\s:|-]+\|\s*$/.test(line)) return;   // the |---|---| line under the header
+        (table = table || []).push(cells(line));
+        return;
+      }
+      flushTable();
       const h = line.match(/^\s*#{1,4}\s+(.*)/);
       const ul = line.match(/^\s*[-*•]\s+(.*)/);
       const ol = line.match(/^\s*\d+[.)]\s+(.*)/);
@@ -255,7 +293,7 @@ function renderMarkdown(src) {
       else { flushList(); para.push(line); }
     });
   });
-  flushPara(); flushList();
+  flushPara(); flushList(); flushTable();
   return out.join("");
 }
  

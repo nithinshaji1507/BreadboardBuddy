@@ -72,30 +72,53 @@ const ACCENTS = [
 ];
 function currentTheme() { return localStorage.getItem("cc_theme") || "dark"; }
 
+/* Ultra dark background: "print" (fingerprint + glass modules) or "dots" (dot matrix, solid black modules).
+   Saved in the browser as cc_bg. */
+function currentBg() { return localStorage.getItem("cc_bg") === "dots" ? "dots" : "print"; }
+/* cursor: "iron" (soldering iron, default), "wand" or "default" (the normal system cursor). Saved as cc_cursor. */
+function currentCursor() { const c = localStorage.getItem("cc_cursor"); return c === "wand" || c === "default" ? c : "iron"; }
+function applyCursor(c) {
+  if (c) localStorage.setItem("cc_cursor", c);
+  c = currentCursor();
+  const html = document.documentElement;
+  ["iron", "wand", "default"].forEach(k => html.classList.toggle("cur-" + k, k === c));
+  document.querySelectorAll("[data-cursor-pick]").forEach(b => {
+    b.classList.toggle("on", b.dataset.cursorPick === c); b.setAttribute("aria-checked", b.dataset.cursorPick === c);
+  });
+}
+function setBg(b) { localStorage.setItem("cc_bg", b === "dots" ? "dots" : "print"); applyTheme(currentTheme()); }
+
 function applyTheme(t) {
   if (!THEME_BG[t]) t = "dark";
-  const html = document.documentElement;
+  const html = document.documentElement, bg = currentBg();
   html.setAttribute("data-theme", t === "light" ? "light" : "dark");
   html.classList.toggle("ultra", t === "ultra");
-  if (t === "ultra") ensureFingerprint();
+  html.classList.toggle("bg-print", t === "ultra" && bg === "print");
+  html.classList.toggle("bg-dots", t === "ultra" && bg === "dots");
+  if (t === "ultra" && bg === "print") { ensureFingerprint(); startGlass(); }
   localStorage.setItem("cc_theme", t);
   setThemeIcon(t);
   applyAccent();
   document.querySelectorAll("[data-theme-pick]").forEach(b => {
     b.classList.toggle("on", b.dataset.themePick === t); b.setAttribute("aria-checked", b.dataset.themePick === t);
   });
+  document.querySelectorAll("[data-bg-pick]").forEach(b => {
+    b.classList.toggle("on", b.dataset.bgPick === bg); b.setAttribute("aria-checked", b.dataset.bgPick === bg);
+  });
   if (state.mode === "lab" && state.subtab === "builder") { renderBoard(); renderScope(); }
 }
 /* Minimal fingerprint texture for ultra dark: concentric, slightly wobbly ridge loops around a core,
-   each with a few short breaks (ridge endings), stroked with a grey gradient and faded at the edges.
+   each with a few breaks (ridge endings), stroked with a grey gradient and faded at the edges.
+   The same ridges are drawn a second time in the accent colour, clipped to the glass modules
+   (see glassFrame), so the print turns accent-coloured only where the glass covers it.
    Seeded, so it looks the same on every visit. */
 function fingerprintSvg() {
   let seed = 7;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-  const cx = 980, cy = 520, rings = 46, steps = 160;
+  const cx = 960, cy = 500, rings = 34, steps = 180;
   let paths = "";
   for (let i = 0; i < rings; i++) {
-    const base = 9 + i * 12;
+    const base = 14 + i * 20;
     let d = "";
     for (let k = 0; k <= steps; k++) {
       const t = k / steps * Math.PI * 2;
@@ -108,20 +131,28 @@ function fingerprintSvg() {
     }
     // ridge endings: long dashes with a few short gaps, different on every ridge
     const gaps = [];
-    for (let g = 0; g < 2 + Math.floor(rnd() * 3); g++) gaps.push(Math.round(120 + rnd() * 380), Math.round(6 + rnd() * 16));
-    paths += `<path d="${d}" stroke-dasharray="${gaps.join(" ")}" stroke-dashoffset="${Math.round(rnd() * 400)}"/>`;
+    for (let g = 0; g < 2 + Math.floor(rnd() * 3); g++) gaps.push(Math.round(160 + rnd() * 420), Math.round(14 + rnd() * 22));
+    paths += `<path d="${d}" stroke-dasharray="${gaps.join(" ")}" stroke-dashoffset="${Math.round(rnd() * 500)}"/>`;
   }
-  return `<svg viewBox="0 0 1400 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <defs>
-      <linearGradient id="fpGrad" gradientUnits="userSpaceOnUse" x1="300" y1="-100" x2="1300" y2="1000">
-        <stop offset="0" stop-color="#8A8A8A"/><stop offset=".55" stop-color="#4A4A4A"/><stop offset="1" stop-color="#1C1C1C"/>
-      </linearGradient>
-      <radialGradient id="fpFade" cx="${cx / 1400}" cy="${cy / 900}" r=".7">
-        <stop offset=".35" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
-      </radialGradient>
-      <mask id="fpMask"><rect width="1400" height="900" fill="url(#fpFade)"/></mask>
-    </defs>
-    <g fill="none" stroke="url(#fpGrad)" stroke-width="1.3" stroke-linecap="round" opacity=".5" mask="url(#fpMask)">${paths}</g>
+  // the print in viewBox units, scaled to cover the screen; drawn once, reused for the accent copy
+  const inner = body => `<svg viewBox="-100 -100 1600 1100" preserveAspectRatio="xMidYMid slice" width="100%" height="100%" overflow="visible">${body}</svg>`;
+  return `<svg class="fp-svg" width="100%" height="100%" aria-hidden="true">
+    <defs><clipPath id="fpGlass" clipPathUnits="userSpaceOnUse"></clipPath></defs>
+    <g class="fp-par">${inner(`
+      <defs>
+        <linearGradient id="fpGrad" gradientUnits="userSpaceOnUse" x1="300" y1="-100" x2="1300" y2="1000">
+          <stop offset="0" stop-color="#9A9A9A"/><stop offset=".55" stop-color="#525252"/><stop offset="1" stop-color="#1E1E1E"/>
+        </linearGradient>
+        <radialGradient id="fpFade" gradientUnits="userSpaceOnUse" cx="${cx}" cy="${cy}" r="820">
+          <stop offset=".4" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+        </radialGradient>
+        <mask id="fpMask" maskUnits="userSpaceOnUse" x="-400" y="-400" width="2200" height="1700"><rect x="-400" y="-400" width="2200" height="1700" fill="url(#fpFade)"/></mask>
+        <g id="fpRidges">${paths}</g>
+      </defs>
+      <g class="fp-grey" fill="none" stroke="url(#fpGrad)" stroke-width="2.6" stroke-linecap="round" mask="url(#fpMask)"><use href="#fpRidges"/></g>`)}
+    </g>
+    <g clip-path="url(#fpGlass)"><g class="fp-par">${inner(
+      `<g class="fp-accent" fill="none" stroke-width="2.6" stroke-linecap="round" mask="url(#fpMask)"><use href="#fpRidges"/></g>`)}</g></g>
   </svg>`;
 }
 function ensureFingerprint() {
@@ -130,25 +161,95 @@ function ensureFingerprint() {
   div.className = "fp-bg";
   div.innerHTML = fingerprintSvg();
   document.body.prepend(div);
+  window.addEventListener("pointermove", e => {
+    glass.px = (e.clientX / innerWidth - .5) * -16;      // the print drifts a little against the pointer
+    glass.py = (e.clientY / innerHeight - .5) * -12;
+  }, { passive: true });
+}
+
+/* Each frame while the fingerprint is showing: move the print for the parallax, and copy the glass
+   modules' rectangles into the clip path so the accent-coloured print shows only under the glass.
+   The DOM is only touched when something actually changed. */
+const GLASS_SEL = "header.lab-nav, .sidebar, .panel, .lp-hero, .lp-how, .lp-track, .lp-tools, .lp-foot, .chat-dock.open, .modal-bg.open .modal-card, .chat-fab";
+const glass = { raf: 0, px: 0, py: 0, x: 0, y: 0, clip: "", tf: "" };
+function startGlass() { if (!glass.raf) glass.raf = requestAnimationFrame(glassFrame); }
+function glassFrame() {
+  if (!document.documentElement.classList.contains("bg-print")) { glass.raf = 0; return; }
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  glass.x += ((still ? 0 : glass.px) - glass.x) * .08;
+  glass.y += ((still ? 0 : glass.py) - glass.y) * .08;
+  const scrollShift = still ? 0 : Math.max(-160, -window.scrollY * .05);   // the print scrolls slower than the page
+  const tf = `translate(${glass.x.toFixed(1)}px, ${(glass.y + scrollShift).toFixed(1)}px)`;
+  if (tf !== glass.tf) { glass.tf = tf; document.querySelectorAll(".fp-par").forEach(g => g.style.transform = tf); }
+  let clip = "";
+  document.querySelectorAll(GLASS_SEL).forEach(el => {
+    const r = el.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2 || r.bottom < 0 || r.top > innerHeight) return;
+    const rad = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
+    clip += `<rect x="${r.left.toFixed(1)}" y="${r.top.toFixed(1)}" width="${r.width.toFixed(1)}" height="${r.height.toFixed(1)}" rx="${rad}"/>`;
+  });
+  if (clip !== glass.clip) { glass.clip = clip; const cp = document.getElementById("fpGlass"); if (cp) cp.innerHTML = clip; }
+  glass.raf = requestAnimationFrame(glassFrame);
 }
 
 /* Easter egg: type "lumos" anywhere (not in a text box, not on the breadboard where letters add parts)
    and a soft wand light follows the pointer. "nox" puts it out. Nothing is saved. */
+/* Hidden "invisible ink" notes: drawn on a layer behind the page that is masked to the lumos light,
+   so they only show where the wand shines. [left %, top %, rotation°, size px, text]. Edit freely. */
+const SECRET_NOTES = [
+  [3, 14, -8, 26, "V = I × R"],
+  [84, 9, 6, 24, "τ = RC"],
+  [6, 46, 5, 22, "f₀ = 1 / (2π√LC)"],
+  [80, 40, -5, 22, "(A + B)' = A'·B'"],
+  [2, 78, -4, 21, "Σ I in = Σ I out"],
+  [72, 74, 7, 21, "Vo = Vz while Iz > 0"],
+  [34, 90, -2, 22, "BB ROY of Great Britain had a Very Good Wife"],
+  [40, 4, 3, 21, "Psst… you found the hidden lab notes."],
+  [56, 58, -6, 20, "Always add the pull-down resistor."],
+  [16, 62, 8, 19, "Silicon diode: 0.7 V. Always."],
+  [60, 24, 4, 19, "Q = (1/R)·√(L/C)"],
+  [24, 30, -7, 19, "Made by Nithin, Sandeep & Mythrayan"],
+  [88, 60, -9, 19, "Type nox to hide these again"],
+];
+// a little hand-drawn circuit: battery, resistor and LED in a loop
+const SECRET_SKETCH = `<svg class="secret-sketch" viewBox="0 0 220 140" style="left:46%;top:36%;transform:rotate(-4deg)">
+  <path d="M30 30 H95 l6-10 10 20 10-20 10 20 10-20 6 10 H190 V70 M190 104 V112 H30 V78 M30 62 V30"/>
+  <path d="M18 62 H42 M24 78 H36"/>
+  <path d="M176 70 H204 L190 92 Z M176 92 H204 M190 92 V104"/>
+  <path d="M206 64 l10 -8 M211 72 l10 -8"/>
+  <text x="108" y="14">R = 220 Ω</text><text x="4" y="58">9 V</text><text x="150" y="128">LED glows</text>
+</svg>`;
+
 function initLumos() {
   let typed = "";
   const light = document.createElement("div");
   light.className = "lumos-light";
   light.setAttribute("aria-hidden", "true");
   document.body.appendChild(light);
-  const move = e => { light.style.setProperty("--mx", e.clientX + "px"); light.style.setProperty("--my", e.clientY + "px"); };
+  const secret = document.createElement("div");
+  secret.className = "secret-ink";
+  secret.setAttribute("aria-hidden", "true");
+  document.body.prepend(secret);
+  const html = document.documentElement;
+  const move = e => { html.style.setProperty("--mx", e.clientX + "px"); html.style.setProperty("--my", e.clientY + "px"); };
+  const reveal = () => {
+    if (!secret.innerHTML) {
+      // handwriting font, loaded only the first time someone finds the easter egg
+      const f = document.createElement("link");
+      f.rel = "stylesheet"; f.href = "https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&display=swap";
+      document.head.appendChild(f);
+      secret.innerHTML = SECRET_NOTES.map(([x, y, r, s, t]) =>
+        `<span style="left:${x}%;top:${y}%;transform:rotate(${r}deg);font-size:${s}px">${escapeHtml(t)}</span>`).join("") + SECRET_SKETCH;
+    }
+  };
   document.addEventListener("keydown", e => {
     const tag = (e.target.tagName || "").toUpperCase();
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.ctrlKey || e.metaKey || e.altKey) return;
     if (state.mode === "lab" && state.subtab === "builder" && state.labView === "board") return;
     if (!/^[a-z]$/i.test(e.key)) return;
     typed = (typed + e.key.toLowerCase()).slice(-5);
-    const html = document.documentElement;
     if (typed.endsWith("lumos") && !html.classList.contains("lumos")) {
+      reveal();
       html.classList.add("lumos");
       window.addEventListener("pointermove", move);
       showToast(currentTheme() === "light" ? "Lumos! (It was already quite bright in here.) Type nox to put it out." : "Lumos! Type nox to put it out.");
@@ -161,7 +262,7 @@ function initLumos() {
 }
 
 function toggleTheme() { applyTheme(currentTheme() === "light" ? "dark" : "light"); }
-function initTheme() { applyTheme(currentTheme()); $("settingsBtn").innerHTML = ICON.gear; }
+function initTheme() { applyTheme(currentTheme()); applyCursor(); $("settingsBtn").innerHTML = ICON.gear; }
 function setThemeIcon(theme) {
   const b = $("themeBtn");
   b.innerHTML = theme === "light" ? ICON.moon : ICON.sun;
@@ -227,11 +328,74 @@ function toggleSettings(open) {
   if (open) { renderSettings(); $("setErr").textContent = ""; setTimeout(() => $("settingsClose").focus(), 0); }
   else $("settingsBtn").focus();
 }
+/* "Sign in" is a friendly joke: the site has no accounts. The "I WANT TO SIGN IN" button runs away from
+   the pointer (or a tapping finger) and hands focus to "Okay fine", which sends you off to learn. */
+const SIGNIN_TAUNTS = ["Nope.", "Nice try :)", "Not happening!", "Too slow!", "It's too much work, remember?", "Okay fine is right there →", "Persistent, aren't you?"];
+const signin = { dodges: 0 };
+function toggleSignin(open) {
+  $("signinModal").classList.toggle("open", open);
+  if (open) {
+    signin.dodges = 0;
+    const run = $("signinRun");
+    run.classList.remove("fled"); run.style.left = run.style.top = "";
+    $("signinTaunt").textContent = "";
+    setTimeout(() => $("signinNo").focus(), 0);
+  } else $("signInBtn").focus();
+}
+function dodgeSignin(px, py) {
+  const card = $("signinPlay"), run = $("signinRun"), stay = $("signinNo");   // the button only runs around inside this area
+  const b = run.getBoundingClientRect();
+  if (px === undefined) { px = b.left + b.width / 2; py = b.top + b.height / 2; }
+  if (!run.classList.contains("fled")) {           // leave the button row first, so "Okay fine" settles before we measure it
+    const c0 = card.getBoundingClientRect();
+    run.style.left = (b.left - c0.left) + "px"; run.style.top = (b.top - c0.top) + "px";
+    run.classList.add("fled");
+  }
+  const c = card.getBoundingClientRect(), o = stay.getBoundingClientRect();
+  const pad = 10, w = b.width, h = b.height;
+  let best = null, bestD = -1;
+  for (let i = 0; i < 80; i++) {
+    const gap = i < 50 ? 14 : 4;                   // prefer clear space around "Okay fine"; squeeze in if the screen is narrow
+    const x = pad + Math.random() * Math.max(0, c.width - w - 2 * pad), y = pad + Math.random() * Math.max(0, c.height - h - 2 * pad);
+    const ax = c.left + x, ay = c.top + y;
+    const hitsStay = ax < o.right + gap && ax + w > o.left - gap && ay < o.bottom + gap && ay + h > o.top - gap;
+    if (hitsStay) continue;
+    const d = Math.hypot(ax + w / 2 - px, ay + h / 2 - py);
+    if (d > bestD) { bestD = d; best = [x, y]; }
+  }
+  if (!best) return;
+  void run.offsetWidth;                            // start the slide from where it was
+  run.style.left = best[0] + "px"; run.style.top = best[1] + "px";
+  $("signinTaunt").textContent = SIGNIN_TAUNTS[signin.dodges++ % SIGNIN_TAUNTS.length];
+  stay.focus();
+}
+function initSignin() {
+  const run = $("signinRun"), card = document.querySelector(".signin-card");   // chase it anywhere on the card
+  $("signInBtn").onclick = () => toggleSignin(true);
+  $("signinClose").onclick = () => toggleSignin(false);
+  $("signinNo").onclick = () => { toggleSignin(false); if (state.mode === "home") startTrack("analog"); };
+  // run away when the pointer comes close, or the moment it is touched, focused or clicked
+  card.addEventListener("pointermove", e => {
+    const b = run.getBoundingClientRect();
+    const near = e.clientX > b.left - 18 && e.clientX < b.right + 18 && e.clientY > b.top - 18 && e.clientY < b.bottom + 18;
+    if (near) dodgeSignin(e.clientX, e.clientY);
+  });
+  run.addEventListener("pointerdown", e => { e.preventDefault(); dodgeSignin(e.clientX, e.clientY); });
+  run.addEventListener("focus", () => dodgeSignin());
+  run.addEventListener("click", e => { e.preventDefault(); dodgeSignin(); });
+  $("signinModal").onclick = e => { if (e.target === $("signinModal")) toggleSignin(false); };
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && $("signinModal").classList.contains("open")) toggleSignin(false);
+  });
+}
+
 function initSettings() {
   $("settingsBtn").onclick = () => toggleSettings(true);
   $("settingsClose").onclick = () => toggleSettings(false);
   $("settingsModal").onclick = e => { if (e.target === $("settingsModal")) toggleSettings(false); };
   document.querySelectorAll("[data-theme-pick]").forEach(b => b.onclick = () => applyTheme(b.dataset.themePick));
+  document.querySelectorAll("[data-cursor-pick]").forEach(b => b.onclick = () => applyCursor(b.dataset.cursorPick));
+  document.querySelectorAll("[data-bg-pick]").forEach(b => b.onclick = () => { setBg(b.dataset.bgPick); if (currentTheme() !== "ultra") applyTheme("ultra"); });
   $("setHex").oninput = () => { const h = normHex($("setHex").value); if (h) $("setHexPrev").style.background = h; };
   $("setHexForm").onsubmit = e => {
     e.preventDefault();
@@ -1250,6 +1414,7 @@ async function init() {
   initTheme();
   initSettings();
   initLumos();
+  initSignin();
   bindEvents();
   setupGlobalShortcuts();
   try {

@@ -60,7 +60,8 @@ Interactive electronics teaching website for first-year engineering students
 - The site stores no user data: walk in, learn, leave. No accounts or student IDs, no progress tracking,
   no saved quiz scores, no database. Quizzes are instant self-checks that live only in the open page.
   The only things kept in the browser are display settings: theme (localStorage "cc_theme":
-  light / dark / ultra) and accent colour ("cc_accent", a hex). Settings live in the gear dialog (app.js applyTheme /
+  light / dark / ultra), accent colour ("cc_accent", a hex), ultra background ("cc_bg": print / dots)
+  and cursor ("cc_cursor": iron / wand / default). Settings live in the gear dialog (app.js applyTheme /
   applyAccent); custom accents are pushed lighter/darker until they reach 4.5:1 on the page background.
   Ultra dark keeps data-theme="dark" and adds class "ultra" on <html> (black modules, dot grid, neon edges).
   The AI tutor and quiz generator send the question and page context to the AI provider but store nothing.

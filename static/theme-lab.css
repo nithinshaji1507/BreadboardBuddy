@@ -227,20 +227,20 @@ header .top-controls { margin-left: auto; display: flex; align-items: center; ga
   .chat-fab::after { display: none; }
 }
 
-/* ---------- cursor: amber probe arrow, filled when over something clickable, crosshair on the breadboard ---------- */
+/* ---------- cursor (Settings): soldering iron (default), wand, or the normal system cursor.
+   The tip is the click point; it glows hot (iron) or sparkles (wand) over anything clickable. ---------- */
 @media (pointer: fine) {
-  html, body {
-    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M3 2.5v16l4.6-4.3 3 6.6 2.6-1.1-3-6.5h6.3z' fill='%230B0D10' stroke='%23F5A524' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E") 3 2, auto;
+  html.cur-iron, html.cur-iron body { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg stroke='%230B0D10' stroke-width='1.1' stroke-linejoin='round'%3E%3Cpath d='M2 2 L9.8 7.4 L7.4 9.8 Z' fill='%23D7DBE0'/%3E%3Cpath d='M7.4 9.8 L9.8 7.4 L15.6 13.2 L13.2 15.6 Z' fill='%23A8AEB5'/%3E%3Cpath d='M12.6 16.2 L16.2 12.6 L18.6 15 L15 18.6 Z' fill='%234B5058'/%3E%3Cpath d='M14.6 19 L19 14.6 L28.8 24.4 Q29.6 26.4 28 28 Q26.4 29.6 24.4 28.8 Z' fill='%23F5A524'/%3E%3C/g%3E%3Cpath d='M17.6 20.2 L20.2 17.6 M20.2 22.8 L22.8 20.2' stroke='%230B0D10' stroke-width='1' opacity='.55'/%3E%3Cpath d='M27.6 27.6 Q30 30 31.5 31.5' stroke='%230B0D10' stroke-width='1.6' fill='none'/%3E%3C/svg%3E") 2 2, auto; }
+  html.cur-iron a, html.cur-iron button, html.cur-iron summary, html.cur-iron select, html.cur-iron label, html.cur-iron [onclick], html.cur-iron [role="button"], html.cur-iron .chip, html.cur-iron .quiz-opt, html.cur-iron .topic-item, html.cur-iron input[type="checkbox"], html.cur-iron input[type="radio"], html.cur-iron input[type="range"], html.cur-iron svg#boardSvg, html.cur-iron .pin, html.cur-iron .wire-line {
+    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Ccircle cx='3.2' cy='3.2' r='3.2' fill='%23FF8A3D' opacity='.55'/%3E%3Cg stroke='%230B0D10' stroke-width='1.1' stroke-linejoin='round'%3E%3Cpath d='M2 2 L9.8 7.4 L7.4 9.8 Z' fill='%23FF6A2B'/%3E%3Cpath d='M7.4 9.8 L9.8 7.4 L15.6 13.2 L13.2 15.6 Z' fill='%23A8AEB5'/%3E%3Cpath d='M12.6 16.2 L16.2 12.6 L18.6 15 L15 18.6 Z' fill='%234B5058'/%3E%3Cpath d='M14.6 19 L19 14.6 L28.8 24.4 Q29.6 26.4 28 28 Q26.4 29.6 24.4 28.8 Z' fill='%23F5A524'/%3E%3C/g%3E%3Cpath d='M17.6 20.2 L20.2 17.6 M20.2 22.8 L22.8 20.2' stroke='%230B0D10' stroke-width='1' opacity='.55'/%3E%3Cpath d='M27.6 27.6 Q30 30 31.5 31.5' stroke='%230B0D10' stroke-width='1.6' fill='none'/%3E%3C/svg%3E") 2 2, pointer;
   }
-  a, button, summary, select, label, [onclick], [role="button"], .chip, .quiz-opt, .topic-item, input[type="checkbox"], input[type="radio"], input[type="range"] {
-    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M3 2.5v16l4.6-4.3 3 6.6 2.6-1.1-3-6.5h6.3z' fill='%23F5A524' stroke='%230B0D10' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E") 3 2, pointer;
+  html.cur-wand, html.cur-wand body { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg stroke='%23E9DFC9' stroke-width='.9' stroke-linejoin='round'%3E%3Cpath d='M2 2 L23.6 21.2 L21.2 23.6 Z' fill='%235A3F2C'/%3E%3Ccircle cx='8.6' cy='8.6' r='1.35' fill='%236E4D36'/%3E%3Ccircle cx='13.4' cy='13.4' r='1.65' fill='%236E4D36'/%3E%3Ccircle cx='18.2' cy='18.2' r='1.9' fill='%236E4D36'/%3E%3Cpath d='M20.4 24.2 L24.2 20.4 L29.6 25.8 Q30.6 28.2 29.4 29.4 Q28.2 30.6 25.8 29.6 Z' fill='%233E2A1D'/%3E%3C/g%3E%3Cpath d='M22.6 25.4 L25.4 22.6 M25 27.8 L27.8 25' stroke='%23E9DFC9' stroke-width='.8' opacity='.7'/%3E%3C/svg%3E") 2 2, auto; }
+  html.cur-wand a, html.cur-wand button, html.cur-wand summary, html.cur-wand select, html.cur-wand label, html.cur-wand [onclick], html.cur-wand [role="button"], html.cur-wand .chip, html.cur-wand .quiz-opt, html.cur-wand .topic-item, html.cur-wand input[type="checkbox"], html.cur-wand input[type="radio"], html.cur-wand input[type="range"], html.cur-wand svg#boardSvg, html.cur-wand .pin, html.cur-wand .wire-line {
+    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg stroke='%23E9DFC9' stroke-width='.9' stroke-linejoin='round'%3E%3Cpath d='M2 2 L23.6 21.2 L21.2 23.6 Z' fill='%235A3F2C'/%3E%3Ccircle cx='8.6' cy='8.6' r='1.35' fill='%236E4D36'/%3E%3Ccircle cx='13.4' cy='13.4' r='1.65' fill='%236E4D36'/%3E%3Ccircle cx='18.2' cy='18.2' r='1.9' fill='%236E4D36'/%3E%3Cpath d='M20.4 24.2 L24.2 20.4 L29.6 25.8 Q30.6 28.2 29.4 29.4 Q28.2 30.6 25.8 29.6 Z' fill='%233E2A1D'/%3E%3C/g%3E%3Cpath d='M22.6 25.4 L25.4 22.6 M25 27.8 L27.8 25' stroke='%23E9DFC9' stroke-width='.8' opacity='.7'/%3E%3Cg fill='%23FFF3C4'%3E%3Ccircle cx='3' cy='3' r='3.4' fill='%23FFE08A' opacity='.45'/%3E%3Cpath d='M3 -.6 L3.7 2.3 L6.6 3 L3.7 3.7 L3 6.6 L2.3 3.7 L-.6 3 L2.3 2.3 Z'/%3E%3C/g%3E%3C/svg%3E") 2 2, pointer;
   }
-  button:disabled, .quiz-opt:disabled { cursor: not-allowed; }
-  input[type="text"], input[type="search"], input[type="number"], input:not([type]), textarea, [contenteditable] { cursor: text; }
-  svg#boardSvg {
-    cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='%230B0D10' stroke-width='3'%3E%3Ccircle cx='12' cy='12' r='5'/%3E%3Cpath d='M12 1v6M12 17v6M1 12h6M17 12h6'/%3E%3C/g%3E%3Cg fill='none' stroke='%23F5A524' stroke-width='1.5'%3E%3Ccircle cx='12' cy='12' r='5'/%3E%3Cpath d='M12 1v6M12 17v6M1 12h6M17 12h6'/%3E%3C/g%3E%3Ccircle cx='12' cy='12' r='1.3' fill='%23F5A524'/%3E%3C/svg%3E") 12 12, crosshair;
-  }
-  svg#boardSvg:active { cursor: grabbing; }
+  html:not(.cur-default) button:disabled, html:not(.cur-default) .quiz-opt:disabled { cursor: not-allowed; }
+  html:not(.cur-default) input[type="text"], html:not(.cur-default) input[type="search"], html:not(.cur-default) input[type="number"], html:not(.cur-default) input:not([type]), html:not(.cur-default) textarea, html:not(.cur-default) [contenteditable] { cursor: text; }
+  html:not(.cur-default) svg#boardSvg:active { cursor: grabbing; }
 }
 
 /* ---------- settings dialog ---------- */
@@ -283,8 +283,8 @@ html.ultra body { background: #000; }
 /* fingerprint texture (drawn by fingerprintSvg in app.js): fixed behind the page, grey gradient ridges */
 .fp-bg { display: none; position: fixed; inset: 0; z-index: 0; pointer-events: none; }
 .fp-bg svg { width: 100%; height: 100%; display: block; }
-html.ultra .fp-bg { display: block; }
-html.ultra .shell { position: relative; z-index: 1; }
+html.ultra.bg-print .fp-bg { display: block; }
+html.ultra .shell { position: relative; z-index: 2; }
 html.ultra .sidebar, html.ultra .panel, html.ultra .canvas-wrap, html.ultra .box, html.ultra .chat-dock,
 html.ultra .modal-card, html.ultra .lp-hero, html.ultra .lp-scope, html.ultra .chat-fab, html.ultra .toast {
   background: #000 !important;
@@ -368,9 +368,85 @@ html.ultra .msg.bot, html.ultra .msg.ai, html.ultra .chip, html.ultra .btn:not(.
 
 /* easter egg: "lumos" wand light that follows the pointer */
 .lumos-light { position: fixed; inset: 0; z-index: 90; pointer-events: none; opacity: 0; transition: opacity .6s;
-  --mx: 50vw; --my: 40vh;
   background: radial-gradient(circle 200px at var(--mx) var(--my), rgba(255,248,225,.38), rgba(255,236,190,.14) 35%, rgba(255,230,170,.04) 60%, transparent 75%); }
 html.lumos .lumos-light { opacity: 1; }
 html[data-theme="light"] .lumos-light { background: radial-gradient(circle 190px at var(--mx) var(--my), rgba(255,214,120,.22), transparent 72%); mix-blend-mode: multiply; }
-html.lumos.ultra .fp-bg svg g { opacity: .8; transition: opacity .6s; }
+html.lumos.bg-print .fp-grey { opacity: .8; }
 @media (prefers-reduced-motion: reduce) { .lumos-light { transition: none; } }
+
+/* hidden "invisible ink" notes: only visible inside the lumos light (masked to the pointer) */
+html { --mx: 50vw; --my: 40vh; }
+.secret-ink { display: none; position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden;
+  color: #EADBB0; font-family: "Caveat", "Segoe Print", "Comic Sans MS", cursive;
+  -webkit-mask-image: radial-gradient(circle 210px at var(--mx) var(--my), #000 30%, rgba(0,0,0,.5) 55%, transparent 75%);
+          mask-image: radial-gradient(circle 210px at var(--mx) var(--my), #000 30%, rgba(0,0,0,.5) 55%, transparent 75%); }
+html.lumos .secret-ink { display: block; }
+html.lumos .shell { position: relative; z-index: 2; }
+html[data-theme="light"] .secret-ink { color: #7A5326; }
+.secret-ink span { position: absolute; white-space: nowrap; font-weight: 700; letter-spacing: .01em; opacity: .9;
+  text-shadow: 0 0 10px rgba(255,220,150,.35); }
+html[data-theme="light"] .secret-ink span { text-shadow: none; }
+.secret-sketch { position: absolute; width: 220px; height: auto; fill: none; stroke: currentColor; stroke-width: 2.2;
+  stroke-linecap: round; stroke-linejoin: round; opacity: .85; }
+.secret-sketch text { fill: currentColor; stroke: none; font: 700 16px "Caveat", cursive; }
+
+/* "Sign in" joke dialog */
+.nav-signin { margin-left: 8px; padding: 7px 14px; font-size: 13.5px; }
+.nav-signin + .nav-cta { margin-left: 6px; }
+.signin-card { position: relative; max-width: 400px; text-align: center; padding: 28px 24px 22px; }
+.signin-x { position: absolute; top: 10px; right: 10px; }
+.signin-emoji { font-size: 40px; line-height: 1; }
+.signin-card h2 { margin: 10px 0 6px; font-size: 22px; }
+.signin-big { margin: 0; font-size: 17px; line-height: 1.45; font-weight: 600; }
+.signin-small { margin: 10px 0 0; font-size: 13px; color: var(--mut); }
+.signin-btns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 18px; }
+@media (max-width: 760px) {
+  header .nav-signin { margin: 8px 0 0; padding: 12px; }
+  header .nav-signin + .nav-cta { margin-left: 0; }
+}
+
+/* ---------- ultra dark backgrounds ---------- */
+/* dot matrix option */
+html.ultra.bg-dots body { background: #000 radial-gradient(rgba(255,255,255,.10) .7px, transparent 1px) 0 0 / 14px 14px fixed; }
+html.ultra.bg-dots .lp-hero-bg { background-image: radial-gradient(#222 .8px, transparent 1.1px); background-size: 14px 14px; }
+/* fingerprint option: the print sits behind see-through glass panels */
+.fp-grey { opacity: .5; transition: opacity .6s; }
+.fp-accent { stroke: var(--accent); opacity: .55; }
+.fp-par { will-change: transform; }
+html.bg-print .sidebar, html.bg-print .panel, html.bg-print .lp-hero, html.bg-print .chat-dock,
+html.bg-print .modal-card, html.bg-print .chat-fab {
+  background: linear-gradient(140deg, rgba(255,255,255,.07), rgba(255,255,255,.015) 38%, rgba(255,255,255,0) 60%), rgba(4,4,6,.55) !important;
+  -webkit-backdrop-filter: blur(1.5px) saturate(1.2); backdrop-filter: blur(1.5px) saturate(1.2);
+}
+html.bg-print header.lab-nav { background: rgba(0,0,0,.55); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+/* panels inside a glass panel stay lightly frosted so the text on them stays easy to read */
+html.bg-print .panel .box, html.bg-print .panel .canvas-wrap, html.bg-print .sidebar .topic-item.active { background: rgba(0,0,0,.45) !important; }
+html.bg-print .lp-scope { background: #0B0D10 !important; }
+@media (prefers-reduced-motion: reduce) { .fp-par { will-change: auto; } }
+.seg-2 { grid-template-columns: repeat(2, 1fr); }
+
+/* fingerprint mode: the home-page lists get their own glass panels so they read clearly over the print */
+html.bg-print .lp-how, html.bg-print .lp-track, html.bg-print .lp-tools, html.bg-print .lp-foot {
+  background: linear-gradient(140deg, rgba(255,255,255,.07), rgba(255,255,255,.015) 38%, rgba(255,255,255,0) 60%), rgba(4,4,6,.62);
+  -webkit-backdrop-filter: blur(1.5px) saturate(1.2); backdrop-filter: blur(1.5px) saturate(1.2);
+  border: 1px solid color-mix(in srgb, var(--neon-c) 55%, transparent); border-radius: 10px; box-shadow: var(--glow);
+}
+html.bg-print .lp-how { padding: 0 22px 18px; }
+html.bg-print .lp-how > div:first-child { padding-left: 0; }
+html.bg-print .lp-track { padding: 16px 18px 8px; }
+html.bg-print .lp-track li:last-child button { border-bottom: 0; }
+html.bg-print .lp-tools { overflow: hidden; border-top-width: 1px; }
+html.bg-print .lp-tool { border-color: color-mix(in srgb, var(--neon-c) 22%, transparent); }
+html.bg-print .lp-foot { padding: 20px 22px; margin-top: 56px; }
+html.bg-print .lp-sec > h2, html.bg-print .lp-sub { text-shadow: 0 1px 10px #000, 0 0 2px #000; }
+@media (max-width: 640px) { html.bg-print .lp-how { padding: 0 16px 8px; } }
+
+/* the runaway "I WANT TO SIGN IN" button */
+.signin-card { overflow: hidden; }
+.signin-pic { display: block; width: 150px; height: 134px; object-fit: cover; margin: 0 auto; border-radius: 12px; border: 1px solid var(--line); }
+.signin-pic[hidden], .signin-emoji[hidden] { display: none; }
+.signin-play { position: relative; height: 200px; margin-top: 6px; display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.signin-run { font-family: var(--font-mono); font-size: 12.5px; letter-spacing: .04em; transition: left .22s var(--ease, ease), top .22s var(--ease, ease); }
+.signin-run.fled { position: absolute; margin: 0; z-index: 2; }
+.signin-taunt { min-height: 20px; margin: 10px 0 0; font: 13px var(--font-mono); color: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .signin-run { transition: none; } }

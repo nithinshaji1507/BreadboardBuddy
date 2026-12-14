@@ -252,6 +252,7 @@ function chatContext() {
   if (state.labView === "logicsim") ctx.logicSim = LogicLab.snapshot();
   if (state.labView === "kmap") ctx.kmap = KMap.snapshot();
   if (state.labView === "boolsim") ctx.boolLab = BoolLab.snapshot();
+  if (state.labView === "rescode") ctx.resistorColourCode = ResCode.snapshot();
   return ctx;
 }
  
@@ -966,6 +967,7 @@ function renderWorkspace() {
 function specialViews(topic) {
   const views = [];
   if (!topic) return views;
+  if (topic.rescode) views.push({ key: "rescode", label: "Colour Code Lab", html: () => ResCode.html(), mount: () => ResCode.mount() });
   if (topic.switchsim) views.push({ key: "switchsim", label: "Switch Logic Simulator", html: () => SwitchLogic.html(), mount: () => SwitchLogic.mount() });
   if (topic.logicsim) views.push({ key: "logicsim", label: "Logic Circuit Simulator", html: () => LogicLab.html(topic.logicsim), mount: () => LogicLab.mount() });
   if (topic.kmaplab) views.push({ key: "kmap", label: "K-Map Lab", html: () => KMap.html(), mount: () => KMap.mount() });

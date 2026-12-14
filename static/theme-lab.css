@@ -297,3 +297,11 @@ html.ultra .lp-tool:hover, html.ultra .lp-track li button:hover { background: #0
 html.ultra .chat-head { background: #000; }
 html.ultra .msg.bot, html.ultra .msg.ai, html.ultra .chip, html.ultra .btn:not(.primary), html.ultra .seg button:not(.on), html.ultra .swatch { background: #0A0A0A; }
 @media (prefers-reduced-motion: reduce) { html.ultra * { transition: none !important; } }
+
+/* home: small hint that points to the settings dialog */
+.lp-hint { display: inline-flex; align-items: center; gap: 7px; margin-top: 12px; padding: 4px 0; background: none; border: 0;
+  color: var(--mut); font: 12.5px/1.4 var(--font-ui); text-align: left; }
+.lp-hint .ico { width: 15px; height: 15px; }
+.lp-hint u { text-decoration-color: var(--accent); text-underline-offset: 3px; }
+.lp-hint:hover { color: var(--fg); }
+.lp-hint:hover .ico { color: var(--accent); }

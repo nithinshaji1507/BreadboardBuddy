@@ -342,8 +342,10 @@ function getPinPos(comp, pinId) {
    Each wire leaves its pin in the pin's natural direction (left, right, up or down),
    then the router tries many orthogonal paths between the two pin stubs and keeps the
    cheapest. Cost = length + bends, with heavy penalties for running under a component,
-   for lying on top of another wire, and a smaller one for crossing a wire. */
-const ROUTE = { STUB: 14, GRID: 10, HIT_PART: 4000, OVERLAP: 6, OVERLAP_SAME: 0.6, CROSS: 30, BEND: 8 };
+   for lying on top of another wire, for running right beside one, and for crossing a wire.
+   When the simple paths all pay a penalty, it also tries detours with one more bend.
+   Crossings are drawn with a small hop (see wirePath), like Tinkercad. */
+const ROUTE = { STUB: 14, GRID: 10, HIT_PART: 4000, OVERLAP: 6, OVERLAP_SAME: 0.6, NEAR: 0.8, NEAR_GAP: 10, CROSS: 60, BEND: 8, DETOUR_GRID: 30 };
  
 function pinExit(c, pinId) {
   const def = COMP_DEFS[c.type];
@@ -389,12 +391,11 @@ function routeWires(comps, wires) {
         const shared = s.ends.some(e => ends.includes(e));
         if (hz === shz) {
           // collinear overlap
-          if (hz && Math.abs(a[1] - s.a[1]) < 4) {
-            const o = Math.min(Math.max(a[0], b[0]), Math.max(s.a[0], s.b[0])) - Math.max(Math.min(a[0], b[0]), Math.min(s.a[0], s.b[0]));
-            if (o > 0) c += o * (shared ? ROUTE.OVERLAP_SAME : ROUTE.OVERLAP);
-          } else if (!hz && Math.abs(a[0] - s.a[0]) < 4) {
-            const o = Math.min(Math.max(a[1], b[1]), Math.max(s.a[1], s.b[1])) - Math.max(Math.min(a[1], b[1]), Math.min(s.a[1], s.b[1]));
-            if (o > 0) c += o * (shared ? ROUTE.OVERLAP_SAME : ROUTE.OVERLAP);
+          // collinear overlap, or running so close beside another wire that the two are hard to tell apart
+          const k = hz ? 1 : 0, o2 = 1 - k, gap = Math.abs(a[k] - s.a[k]);
+          if (gap < ROUTE.NEAR_GAP) {
+            const o = Math.min(Math.max(a[o2], b[o2]), Math.max(s.a[o2], s.b[o2])) - Math.max(Math.min(a[o2], b[o2]), Math.min(s.a[o2], s.b[o2]));
+            if (o > 0) c += o * (gap < 4 ? (shared ? ROUTE.OVERLAP_SAME : ROUTE.OVERLAP) : (shared ? 0 : ROUTE.NEAR));
           }
         } else {
           // perpendicular crossing
@@ -437,17 +438,63 @@ function routeWires(comps, wires) {
  
     const ends = [w.from, w.to];
     let best = null, bestC = Infinity;
-    cands.forEach(mid => {
+    const tryPath = mid => {
       const raw = [A.pos, ...mid, B.pos];          // cost the raw path so the pin stubs stay separate
       const c = cost(raw, ends);
       if (c < bestC) { bestC = c; best = simplify(raw); }
-    });
+    };
+    cands.forEach(tryPath);
+    // every simple path crosses, overlaps or hides under something: try detours with one more bend
+    const clean = Math.abs(A.pos[0] - B.pos[0]) + Math.abs(A.pos[1] - B.pos[1]) + 2 * ROUTE.STUB + 4 * ROUTE.BEND;
+    if (bestC > clean + ROUTE.CROSS / 2) {
+      const D = ROUTE.DETOUR_GRID, dx = [], dy = [];
+      for (let x = lo(Math.min(s1[0], s2[0])) - 60; x <= Math.max(s1[0], s2[0]) + 60; x += D) dx.push(x);
+      for (let y = lo(Math.min(s1[1], s2[1])) - 60; y <= Math.max(s1[1], s2[1]) + 60; y += D) dy.push(y);
+      dx.forEach(x => dy.forEach(y => {
+        tryPath([s1, [s1[0], y], [x, y], [x, s2[1]], s2]);
+        tryPath([s1, [x, s1[1]], [x, y], [s2[0], y], s2]);
+      }));
+    }
     for (let i = 0; i < best.length - 1; i++) placed.push({ a: best[i], b: best[i + 1], ends });
     result.push({ pts: best, w, idx });
   });
   return result;
 }
  
+/* SVG path for one routed wire. Where a horizontal run crosses a vertical run of another wire,
+   the horizontal wire jumps over it with a small half-circle, so a crossing never looks like a joint.
+   Only horizontal runs hop, so each crossing gets exactly one hop. */
+const HOP_R = 5;
+function wirePath(wire, all) {
+  const verts = [];
+  all.forEach(o => {
+    if (o === wire) return;
+    for (let i = 0; i < o.pts.length - 1; i++) {
+      const a = o.pts[i], b = o.pts[i + 1];
+      if (a[0] === b[0] && a[1] !== b[1]) verts.push([a[0], Math.min(a[1], b[1]), Math.max(a[1], b[1])]);
+    }
+  });
+  const p = wire.pts;
+  let d = `M ${p[0][0]} ${p[0][1]}`;
+  for (let i = 1; i < p.length; i++) {
+    const a = p[i - 1], b = p[i];
+    if (a[1] === b[1] && a[0] !== b[0]) {
+      const dir = Math.sign(b[0] - a[0]), y = a[1];
+      const lo = Math.min(a[0], b[0]) + HOP_R + 2, hi = Math.max(a[0], b[0]) - HOP_R - 2;
+      const xs = [...new Set(verts.filter(v => v[0] > lo && v[0] < hi && y > v[1] + 1 && y < v[2] - 1).map(v => v[0]))]
+        .sort((m, n) => (m - n) * dir);
+      let last = null;
+      xs.forEach(x => {
+        if (last !== null && Math.abs(x - last) < 2 * HOP_R + 2) return;   // two hops would overlap: keep the first
+        d += ` L ${x - dir * HOP_R} ${y} A ${HOP_R} ${HOP_R} 0 0 ${dir > 0 ? 1 : 0} ${x + dir * HOP_R} ${y}`;
+        last = x;
+      });
+    }
+    d += ` L ${b[0]} ${b[1]}`;
+  }
+  return d;
+}
+
 // the reference board can show the textbook circuit diagram instead of the breadboard
 function showDiagram() {
   return state.boardMode === "reference" && state.refView === "diagram";
@@ -484,8 +531,9 @@ function renderBoard() {
   <rect width="${BOARD_W}" height="${BOARD_H}" fill="${boardBg}"/>
   <rect width="${BOARD_W}" height="${BOARD_H}" fill="url(#bgrid)"/>`;
  
-  routeWires(comps, wires).forEach(({ pts, w, idx }) => {
-    const d = "M " + pts.map(p => `${p[0]} ${p[1]}`).join(" L ");
+  const routed = routeWires(comps, wires);
+  routed.forEach(r => {
+    const { w, idx } = r, d = wirePath(r, routed);
     out += `<path class="wire-line" d="${d}" stroke="${w.color || "#38bdf8"}" stroke-linejoin="round" onclick="removeWire(${idx})" title="Click to delete wire"/>`;
   });
  

@@ -791,6 +791,7 @@ function renderHome() {
               <button class="btn outline big" type="button" onclick="startTrack('digital')">Explore digital</button>
             </div>
             <p class="lp-quiet">${state.topics.length} topics · live circuit simulator · instant quiz feedback</p>
+            <button type="button" class="lp-hint" onclick="toggleSettings(true)">${ICON.gear}<span>Tip: change the theme (light, dark, ultra dark) and accent colour in <u>Settings</u></span></button>
           </div>
           ${heroScope()}
         </div>

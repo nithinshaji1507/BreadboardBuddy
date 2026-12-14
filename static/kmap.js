@@ -159,7 +159,9 @@
     const n = o.n, names = o.names || NAMES.slice(0, n), c = o.cell || 52;
     const { rv, cv } = split(n);
     const rg = GRAY[rv], cg = GRAY[cv];
-    const L = 76, T = 66;
+    // o.lits = "sop" | "pos": write what each Gray code means beside it
+    // (SOP: 0 → A', 1 → A, read as a product; POS: 0 → A, 1 → A', read as a sum)
+    const L = o.lits ? 132 : 76, T = o.lits ? 84 : 66;
     const mapW = cg.length * c, mapH = rg.length * c;
     const W = L + mapW + 20, H = T + mapH + 20;
     const code = (v, b) => v.toString(2).padStart(b, "0");
@@ -173,6 +175,14 @@
     s += `<text class="km-var" x="${L - 12}" y="${T - 38}" text-anchor="middle">${names.slice(rv).join("")}</text>`;
     cg.forEach((g, j) => { s += `<text class="km-code" x="${L + j * c + c / 2}" y="${T - 10}" text-anchor="middle">${code(g, cv)}</text>`; });
     rg.forEach((g, i) => { s += `<text class="km-code" x="${L - 10}" y="${T + i * c + c / 2 + 4}" text-anchor="end">${code(g, rv)}</text>`; });
+    if (o.lits) {
+      const lit = (g, bits, vars) => vars.map((v, k) => {
+        const one = (g >> (bits - 1 - k)) & 1;
+        return o.lits === "pos" ? (one ? v + "'" : v) : (one ? v : v + "'");
+      }).join(o.lits === "pos" ? " + " : "");
+      cg.forEach((g, j) => { s += `<text class="km-lit" x="${L + j * c + c / 2}" y="${T - 27}" text-anchor="middle">${lit(g, cv, names.slice(rv))}</text>`; });
+      rg.forEach((g, i) => { s += `<text class="km-lit" x="${L - 10 - 8 * rv - 8}" y="${T + i * c + c / 2 + 4}" text-anchor="end">${lit(g, rv, names.slice(0, rv))}</text>`; });
+    }
 
     // cells
     for (let m = 0; m < (1 << n); m++) {
@@ -295,7 +305,7 @@
             <div class="box">
               <div class="sl-head">Truth table</div>
               <div class="ll-tablewrap"><table id="kmTable" class="sl-table km-table"></table></div>
-              <p class="km-hint">Click a row to change F, just like clicking the map.</p>
+              <p class="km-hint">Pick each row: <b>1</b> = minterm (m), <b>0</b> = maxterm (M), <b>X</b> = don't care (d). The map and answer update at once.</p>
             </div>
             <div class="box">
               <div class="sl-head">Prime implicants <span id="kmPiHead"></span></div>
@@ -328,6 +338,15 @@
     const ones = [], dcs = [];
     lab.vals.forEach((v, m) => { if (v === 1) ones.push(m); else if (v === 2) dcs.push(m); });
     return solve(lab.n, ones, dcs, names);
+  }
+
+  // set one row directly from the truth table: 1 = minterm, 0 = maxterm, 2 = don't care
+  function setVal(m, v) {
+    lab.vals[m] = v;
+    fromVals();
+    el("kmTerms").value = lab.terms;
+    el("kmDcs").value = lab.dcs;
+    update();
   }
 
   function cycle(m) {
@@ -398,15 +417,19 @@
       : `<tbody><tr><td>No ${sop ? "1s" : "0s"} to group.</td></tr></tbody>`;
 
     // truth table
-    el("kmTable").innerHTML = `<thead><tr><th>m</th>${names.map(v => `<th>${v}</th>`).join("")}<th class="ll-oh">F</th></tr></thead><tbody>${lab.vals.map((v, m) =>
-      `<tr data-m="${m}"><td class="km-mi">${m}</td>${names.map((_, k) => `<td>${(m >> (n - 1 - k)) & 1}</td>`).join("")}
-       <td class="${v === 2 ? "dc" : v ? "y1" : "y0"}">${v === 2 ? "X" : v}</td></tr>`).join("")}</tbody>`;
-    el("kmTable").querySelectorAll("tr[data-m]").forEach(tr => { tr.onclick = () => cycle(+tr.dataset.m); });
+    // each row: pick 1 (minterm m), 0 (maxterm M) or X (don't care) with its own button
+    const pick = (m, v) => [[1, "1"], [0, "0"], [2, "X"]].map(([val, txt]) =>
+      `<button type="button" class="km-pick${v === val ? " on v" + val : ""}" data-m="${m}" data-v="${val}" title="${val === 1 ? "Minterm: F = 1" : val === 0 ? "Maxterm: F = 0" : "Don't care"}">${txt}</button>`).join("");
+    el("kmTable").innerHTML = `<thead><tr><th>#</th>${names.map(v => `<th>${v}</th>`).join("")}<th class="ll-oh">F</th><th>Term</th></tr></thead><tbody>${lab.vals.map((v, m) =>
+      `<tr><td class="km-mi">${m}</td>${names.map((_, k) => `<td>${(m >> (n - 1 - k)) & 1}</td>`).join("")}
+       <td class="km-picks">${pick(m, v)}</td>
+       <td class="${v === 2 ? "dc" : v ? "y1" : "y0"}">${v === 2 ? "d" + m : v ? "m" + m : "M" + m}</td></tr>`).join("")}</tbody>`;
+    el("kmTable").querySelectorAll(".km-pick").forEach(b => { b.onclick = () => setVal(+b.dataset.m, +b.dataset.v); });
   }
 
   function redrawMap(r, groups) {
     const names = NAMES.slice(0, lab.n);
-    el("kmMap").innerHTML = svg({ n: lab.n, names, vals: lab.vals, groups, cell: 58, click: true, focus: lab.focus });
+    el("kmMap").innerHTML = svg({ n: lab.n, names, vals: lab.vals, groups, cell: 58, click: true, focus: lab.focus, lits: lab.view });
     el("kmMap").querySelectorAll(".km-cell.click").forEach(g => { g.onclick = () => cycle(+g.dataset.m); });
   }
 

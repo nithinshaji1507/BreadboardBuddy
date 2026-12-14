@@ -597,5 +597,6 @@ html[data-theme="dark"] .tr-v.hi { color: #4ade80; }
 }
 
 /* home page credits */
-.credits { margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--line); text-align: center; font-size: 13px; color: var(--mut); }
-.credits b { color: var(--fg); font-weight: 700; }
+.credits { margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--line); text-align: center; font-size: 16px; color: var(--mut); }
+.credits b { color: var(--fg); font-weight: 800; font-size: 20px; }
+@media (max-width: 640px) { .credits { font-size: 14px; } .credits b { font-size: 17px; } }

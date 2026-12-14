@@ -1,4 +1,6 @@
 /* BreadboardBuddy app controller: state, navigation, editing, quizzes, tutor chat, startup. */
+// random id for this open page only (never saved): lets the server rate-limit per tab, not per college IP
+const PAGE_ID = Math.random().toString(36).slice(2) + Date.now().toString(36);
  
 const $ = id => document.getElementById(id);
  
@@ -155,7 +157,7 @@ async function sendChat() {
   try {
     const res = await fetch("/api/chat", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "X-Page-Id": PAGE_ID },
       signal: chat.abort.signal,
       body: JSON.stringify({ message: text, history: chat.history, topic_id: state.topicId, context: chatContext() }),
     });
@@ -803,7 +805,7 @@ async function generateQuiz(topicId) {
   try {
     const res = await fetch("/api/quiz-generate", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "X-Page-Id": PAGE_ID },
       body: JSON.stringify({ topic_id: topicId, count: 8, avoid: state.quizSeen[topicId] || [] }),
     });
     const data = await res.json().catch(() => ({}));

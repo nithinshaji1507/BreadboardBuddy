@@ -8,7 +8,8 @@ Interactive electronics teaching website for first-year engineering students
 - Deploy: Render free plan via render.yaml (Blueprint). gunicorn, 1 worker / 8 threads, health check /healthz,
   Python from .python-version, deps pinned in requirements.txt. On Render the key is set in the dashboard
   (GEMINI_API_KEY), not .env. BEHIND_PROXY=1 makes rate limits see real visitor IPs.
-- AI endpoints are rate limited per visitor IP (RATE_CHAT_PER_MIN=30, RATE_QUIZ_PER_MIN=10, in memory).
+- AI endpoints are rate limited in memory, per open page (random X-Page-Id kept only in the page: RATE_CHAT_PER_MIN=30,
+  RATE_QUIZ_PER_MIN=10) and per IP (RATE_CHAT_PER_IP_MIN=300, RATE_QUIZ_PER_IP_MIN=100), so a class on one IP is not blocked.
 - AI tutor keys go in `.env` (never commit it):
   GEMINI_API_KEY=..., GEMINI_MODEL=gemini-3.5-flash-lite  (or ANTHROPIC_API_KEY=...)
 
@@ -44,6 +45,9 @@ Interactive electronics teaching website for first-year engineering students
 - Topics can set "part_defaults" (topics.py) so parts placed in "Build it yourself" match the presets
   (multipliers: Vf 0, RL 47 kΩ; clampers: RL 100 kΩ).
 - Ctrl+R rotates the selected part 90°; Ctrl+Shift+R reverses polarity (diode, LED, zener, cap, battery).
+- 74xx inputs have a 20 kΩ internal pull-up in engine.js (floating TTL input reads HIGH), and the board warns when an
+  input sits between 0.8 and 2.0 V. Every switch input in IC presets needs a 1 kΩ pull-down to GND (rpA, rpB, ...);
+  unused 7483 inputs are tied to GND. The pull-up-pull-down topic shows floating / pull-down / pull-up inputs.
 - De Morgan naming: 1st theorem (X+Y)' = X'Y', 2nd theorem (XY)' = X'+Y'.
 - Derivations follow the ALL ABOUT ELECTRONICS videos (half/full adder, subtractors, parity).
 - Write for first-year students: plain language, no jargon without explanation.

@@ -511,6 +511,9 @@
     dig_half_adder() { return logicDiagram("ha", ["swA", "swB"], "Green LED = Sum (7486 pin 3), yellow LED = Carry (7408 pin 3). VCC = pin 14, GND = pin 7."); },
     dig_half_sub() { return logicDiagram("hs_2ic", ["swA", "swB"], "Green LED = Difference, red LED = Borrow. Borrow = (A ⊕ B)·B, which equals A'B on every row."); },
     dig_parity_gen() { return logicDiagram("pg_even", ["swA", "swB", "swC", "swD"], "One 7486: gates 1 and 2 make A ⊕ B and C ⊕ D, gate 3 combines them into P (pin 8)."); },
+    pud_floating(d) { return pud(d, "float"); },
+    pud_pulldown(d) { return pud(d, "down"); },
+    pud_pullup(d) { return pud(d, "up"); },
     dig_7408_7432(d) { return icGate(d, "and", "7408", ["1", "2", "3"], "Y = A · B"); },
     dig_7400(d) { return icGate(d, "nand", "7400", ["1", "2", "3"], "Y = (A · B)'"); },
     dig_7400_7402(d) { return icGate(d, "nor", "7402", ["2", "3", "1"], "Y = (A + B)'"); },
@@ -521,6 +524,7 @@
       d.text(330, 222, "4-bit adder", "sc-sub");
       d.wire([200, 136], [200, 160], [270, 160]);
       d.wire([120, 136], [120, 200], [270, 200]);
+      pullDowns(d, 160, 200);
       d.text(276, 164, "A1", "sc-pin", "start"); d.text(276, 204, "B1", "sc-pin", "start");
       d.text(330, 256, "A2, B2, C0 tied to 0", "sc-sub");
       d.text(384, 154, "S2", "sc-pin", "end"); d.text(384, 209, "S1", "sc-pin", "end");
@@ -657,6 +661,49 @@
     d.sw([200, 60], [200, 136], prop("swA", "closed", true), ["A"], "swA", 1);
     d.sw([120, 60], [120, 136], prop("swB", "closed", false), ["B"], "swB", -1);
   }
+  // 1 kΩ pull-down from each switch input to ground (A at x 200 hops over B's wire)
+  function pullDowns(d, yA, yB) {
+    d.dot([120, yB]); d.dot([200, yA]);
+    d.res([120, yB], [120, 262], ["Rpd", fmtR(prop("rpB", "r", 1000))], -1);
+    d.wire([200, yA], [200, yB - 7]);
+    d.g.push(`<path class="sc-w" d="M200,${yB - 7} A7,7 0 0 1 200,${yB + 7}"/>`);
+    d.res([200, yB + 7], [200, 262], ["Rpd", fmtR(prop("rpA", "r", 1000))], -1);
+    d.wire([62, 262], [200, 262]); d.dot([120, 262]);
+  }
+  // single switch into a 7408 gate (pin 2 tied to +5 V, so Y = A): floating, pull-down or pull-up input
+  function pud(d, mode) {
+    d.bat([62, 80], [62, 262], ["5 V"], -1);
+    d.gnd([62, 262]);
+    d.wire([62, 80], [62, 60], [200, 60]);
+    d.text(90, 52, "+5 V", "sc-pin");
+    const g = d.gate("and", 310, 180, ["1", "2", "3"]);
+    const yA = g.ins[0][1];
+    d.wire(g.ins[1], [g.ins[1][0] - 34, g.ins[1][1]]); d.term([g.ins[1][0] - 34, g.ins[1][1]]);
+    d.text(g.ins[1][0] - 42, g.ins[1][1] + 4, "+5 V", "sc-pin", "end");
+    d.text(338, 226, "IC 7408", "sc-lbl");
+    outputLed(d, g.out);
+    const closed = prop("swA", "closed", false);
+    if (mode === "up") {
+      d.res([200, 60], [200, yA], ["Rpu", fmtR(prop("rpu", "r", 10000))], -1);
+      d.dot([200, 60]); d.dot([200, yA]);
+      d.wire([200, yA], g.ins[0]);
+      d.sw([200, yA], [200, 262], closed, ["A"], "swA", 1);
+      d.wire([62, 262], [200, 262]);
+      return closed ? "Switch pressed: the input is pulled to 0 V, so Y = 0. Current through Rpu = 5 V / " + fmtR(prop("rpu", "r", 10000)) + "."
+                    : "Switch open: Rpu pulls the input up to 5 V, so Y = 1. Pressing the switch gives a 0 (active-low).";
+    }
+    d.sw([200, 60], [200, 136], closed, ["A"], "swA", 1);
+    d.wire([200, 136], [200, yA], g.ins[0]);
+    if (mode === "down") {
+      d.dot([200, yA]);
+      d.res([200, yA], [200, 262], ["Rpd", fmtR(prop("rpd", "r", 1000))], -1);
+      d.wire([62, 262], [200, 262]);
+      return closed ? "Switch closed: the input is connected to 5 V, so Y = 1." : "Switch open: Rpd pulls the input down to 0 V, so Y = 0.";
+    }
+    d.text(210, yA - 34, "nothing holds this input", "sc-sub", "start");
+    d.text(210, yA - 20, "when the switch is open", "sc-sub", "start");
+    return closed ? "Switch closed: the input is 5 V, so Y = 1." : "Switch open: the input is floating. A TTL chip reads a floating input as 1, so the LED stays ON.";
+  }
   function outputLed(d, from) {
     d.wire(from, [450, from[1]]);
     d.res([450, from[1]], [530, from[1]], ["R", fmtR(prop("r1", "r", 330))]);
@@ -669,6 +716,7 @@
     const g = d.gate(type, 310, 180, pins);
     d.wire([200, 136], [200, g.ins[0][1]], g.ins[0]);
     d.wire([120, 136], [120, g.ins[1][1]], g.ins[1]);
+    pullDowns(d, g.ins[0][1], g.ins[1][1]);
     d.text(338, 226, `IC ${part}`, "sc-lbl");
     d.text(338, 240, `one of four gates`, "sc-sub");
     outputLed(d, g.out);

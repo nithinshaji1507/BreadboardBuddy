@@ -71,12 +71,18 @@ def as_list(v, limit=MAX_CTX_ITEMS):
  
  
 # ---------------------------------------------------------------- rate limits
-# The AI endpoints spend the site owner's API quota, so each visitor IP gets a few requests per
-# minute. Counts live in memory (nothing is stored), per server process. A whole class behind one
-# college IP shares the limit, so the numbers are generous and can be changed with env vars.
+# The AI endpoints spend the site owner's API quota, so requests are counted per minute, in memory
+# only (nothing is stored), per server process. Two limits apply:
+#   per open page: each browser tab sends a random id that lives only in that page (never saved),
+#                  so one student cannot use up the allowance for everyone;
+#   per IP:        a much higher cap, because a whole class on college Wi-Fi shares one IP.
 RATE_LIMITS = {
     "chat": int(os.environ.get("RATE_CHAT_PER_MIN", "30")),
     "quiz": int(os.environ.get("RATE_QUIZ_PER_MIN", "10")),
+}
+RATE_LIMITS_IP = {
+    "chat": int(os.environ.get("RATE_CHAT_PER_IP_MIN", "300")),
+    "quiz": int(os.environ.get("RATE_QUIZ_PER_IP_MIN", "100")),
 }
 _hits = {}
 _hits_lock = threading.Lock()
@@ -84,18 +90,23 @@ _hits_lock = threading.Lock()
 
 def rate_limited(bucket):
     """True if this visitor has used up the per-minute allowance for `bucket`."""
-    limit = RATE_LIMITS.get(bucket, 0)
-    if limit <= 0:
-        return False
+    ip = request.remote_addr or "?"
+    page = (request.headers.get("X-Page-Id") or "")[:64]
+    checks = [((bucket, "ip", ip), RATE_LIMITS_IP.get(bucket, 0)),
+              ((bucket, "page", ip, page), RATE_LIMITS.get(bucket, 0))]
+    checks = [(k, n) for k, n in checks if n > 0]
     now = time.monotonic()
-    key = (bucket, request.remote_addr or "?")
     with _hits_lock:
-        q = _hits.setdefault(key, deque())
-        while q and now - q[0] > 60:
-            q.popleft()
-        if len(q) >= limit:
-            return True
-        q.append(now)
+        queues = []
+        for key, limit in checks:
+            q = _hits.setdefault(key, deque())
+            while q and now - q[0] > 60:
+                q.popleft()
+            if len(q) >= limit:
+                return True
+            queues.append(q)
+        for q in queues:
+            q.append(now)
         if len(_hits) > 5000:   # forget idle visitors so memory stays small
             for k in [k for k, v in _hits.items() if not v or now - v[-1] > 60]:
                 del _hits[k]

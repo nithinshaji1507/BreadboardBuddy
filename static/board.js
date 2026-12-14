@@ -48,6 +48,14 @@ function runCircuitSolver() {
       const part = el.props.part;
       if (vcc > 5.8) faults.push(`OVERVOLTAGE DAMAGE on ${part}: VCC is ${vcc.toFixed(1)} V (max 5.5 V)!`);
       else if (vcc < 4.2) warnings.push(`Unpowered IC (${part}): Connect Pin 14 (VCC) to +5 V and Pin 7 (GND) to 0 V.`);
+      else {
+        // TTL reads 0 below 0.8 V and 1 above 2.0 V; in between the gate may read either
+        COMP_DEFS[el.type].pins.forEach(p => {
+          if (p.out || ["p7", "p14", "vcc", "gnd"].includes(p.id)) return;
+          const v = vAt(el.n[p.id]) - vAt(el.n[is83 ? "gnd" : "p7"]);
+          if (v > 0.8 && v < 2.0) warnings.push(`Undefined logic level on ${part} pin ${p.label}: ${v.toFixed(2)} V is between 0.8 V and 2.0 V. Use a smaller pull-down resistor (1 kΩ or less).`);
+        });
+      }
     }
   });
  

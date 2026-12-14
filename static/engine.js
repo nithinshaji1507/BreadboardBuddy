@@ -15,7 +15,8 @@
  *   78xx regulator  ideal output at its rated voltage (with 2 V dropout); the input draws
  *                   the output current plus 5 mA, so a filter capacitor before it shows ripple
  *   transformer     ideal: Vs = Vp × (vs / vp) between S1 and S2, isolated from the primary
- *   74xx logic      digital outputs driven to 0.1 V / 4.8 V with a 20 Ω drive
+ *   74xx logic      digital outputs driven to 0.1 V / 4.8 V with a 20 Ω drive; each input has a
+ *                   20 kΩ internal pull-up, so an unconnected input reads HIGH as on a real TTL chip
  *   NPN BJT         piecewise linear: off / active (Ic = beta·Ib) / saturated (Vce = 0.2 V)
  *
  * Transient analysis integrates time-domain behaviour and keeps running cycles
@@ -243,6 +244,11 @@ function assemble(nl, V, ctx) {
 function stampLogic(el, vAt, N, stampG, stampI) {
   const gnd = N.gnd !== undefined ? N.gnd : N.p7;
   const vcc = N.vcc !== undefined ? N.vcc : N.p14;
+  // Real TTL inputs float HIGH: model each input as a 20 kΩ pull-up to VCC inside the chip.
+  // A switch input therefore needs a pull-down resistor (1 kΩ or less) to read a clean 0.
+  COMP_DEFS[el.type].pins.forEach(p => {
+    if (!p.out && !["p7", "p14", "vcc", "gnd"].includes(p.id)) stampG(N[p.id], vcc, 1 / 20000);
+  });
   const supply = vAt(vcc) - vAt(gnd);
   if (supply < 4.2 || supply > 5.8) return;
 

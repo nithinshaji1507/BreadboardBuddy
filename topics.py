@@ -460,6 +460,106 @@ TOPICS = [
         ],
     },
     {
+        "id": "pull-up-pull-down",
+        "track": "digital",
+        "title": "Pull-up & Pull-down Resistors",
+        "summary": "Why a switch alone cannot drive a logic input, and how a pull-down or pull-up resistor gives every input a definite 0 or 1.",
+        "analogy": "A pull-down resistor is like a spring on a door: when nobody pushes it (switch open), the spring gently pulls it shut (0). When you push (switch closed), you easily win against the spring (1).",
+        "steps": [
+            "A logic input must always see a clear voltage: below 0.8 V is 0 and above 2.0 V is 1 for TTL (74LS) chips. A switch wired only to +5 V gives 5 V when closed, but when open the input is connected to nothing. That is called a floating input.",
+            "Preset 1 (floating input): the switch is open, yet the LED is ON. A TTL input that floats reads as 1, so the switch seems to do nothing. CMOS chips are worse: a floating input picks up noise from your hand or nearby wires and flickers at random.",
+            "Preset 2 (pull-down): add a resistor from the input to GND. Switch open: the resistor pulls the input down to 0 V, so Y = 0. Switch closed: the input connects straight to 5 V, so Y = 1. Now the LED follows the switch.",
+            "Preset 3 (pull-up): the resistor goes from the input to +5 V and the switch goes to GND. Switch open: Y = 1. Switch pressed: Y = 0. This is called active-low, and it is how most push buttons on microcontrollers (Arduino INPUT_PULLUP) are wired.",
+            "Choosing the value: a TTL input pushes out a little current when it is LOW, so a TTL pull-down must be small, 1 kΩ or less. Set Rpd to 10 kΩ in preset 2: the input sits at about 1.7 V, inside the 0.8 to 2.0 V undefined zone, and the board warns you. Pull-ups are usually 4.7 kΩ to 10 kΩ; for CMOS chips 10 kΩ to 100 kΩ is fine.",
+            "Power cost: when the switch is closed, current flows through the resistor all the time: I = 5 V / R. A 1 kΩ pull-down wastes 5 mA, a 10 kΩ pull-up only 0.5 mA. Too small wastes power; too big lets noise in.",
+            "Real-world builds: always pull every switch input down (or up). On the simulator the IC presets now include 1 kΩ pull-downs on each switch. Without them, a breadboard circuit in the lab reads 1 whenever a switch is open and gives a wrong truth table, even though the wiring looks correct.",
+            "Unused gate inputs must not float either: tie them to GND or +5 V (as pin 2 is tied to +5 V here) so the chip behaves predictably and does not draw extra current."
+        ],
+        "formula": "TTL levels: 0 < 0.8 V, 1 > 2.0 V   |   Pull-down (TTL) ≤ 1 kΩ   |   Pull-up 4.7 kΩ to 10 kΩ   |   Current when switch closed: I = 5 V / R",
+        "variants": [
+            {
+                "id": "pud_floating",
+                "label": "1. Floating input (no resistor): wrong output"
+            },
+            {
+                "id": "pud_pulldown",
+                "label": "2. Pull-down resistor (1 kΩ to GND)"
+            },
+            {
+                "id": "pud_pullup",
+                "label": "3. Pull-up resistor (10 kΩ to +5 V, active-low)"
+            }
+        ],
+        "quiz": [
+            {
+                "q": "A switch connects a TTL gate input to +5 V, with no resistor. What does the gate read when the switch is open?",
+                "options": [
+                    "0, because nothing is connected",
+                    "1, because a floating TTL input reads HIGH",
+                    "It alternates between 0 and 1 every second",
+                    "The chip turns off"
+                ],
+                "ans": 1,
+                "exp": "An unconnected (floating) TTL input reads as HIGH. That is why the switch seems to do nothing unless a pull-down resistor holds the input at 0 V."
+            },
+            {
+                "q": "In a pull-down circuit, where is the resistor connected?",
+                "options": [
+                    "Between the input and +5 V",
+                    "Between the input and GND",
+                    "In series with the switch",
+                    "Between VCC and GND"
+                ],
+                "ans": 1,
+                "exp": "A pull-down goes from the input to GND, so the input rests at 0 V when the switch is open."
+            },
+            {
+                "q": "With a pull-up resistor and the switch to GND, what is the input when the switch is pressed?",
+                "options": [
+                    "1 (HIGH)",
+                    "0 (LOW)",
+                    "Floating",
+                    "2.5 V"
+                ],
+                "ans": 1,
+                "exp": "Pressing the switch connects the input straight to GND, so it reads 0. This is called active-low."
+            },
+            {
+                "q": "A 10 kΩ pull-down on a TTL input gives about 1.7 V when the switch is open. Why is this a problem?",
+                "options": [
+                    "1.7 V is a valid 0",
+                    "It is between 0.8 V and 2.0 V, so the logic level is undefined",
+                    "It damages the chip",
+                    "It makes the output 5 V"
+                ],
+                "ans": 1,
+                "exp": "TTL reads below 0.8 V as 0 and above 2.0 V as 1. In between the gate can read either. A TTL pull-down should be 1 kΩ or less."
+            },
+            {
+                "q": "How much current flows through a 1 kΩ pull-down when the switch to +5 V is closed?",
+                "options": [
+                    "0.5 mA",
+                    "5 mA",
+                    "50 mA",
+                    "0 mA"
+                ],
+                "ans": 1,
+                "exp": "I = V / R = 5 V / 1 kΩ = 5 mA, which flows for as long as the switch is closed."
+            },
+            {
+                "q": "Why should a student always add pull-down resistors when building gate circuits with switches on a real breadboard?",
+                "options": [
+                    "To make the LEDs brighter",
+                    "So an open switch gives a definite 0 instead of a floating input",
+                    "To protect the switch from sparks",
+                    "They are only needed in the simulator"
+                ],
+                "ans": 1,
+                "exp": "Without a pull-down, an open switch leaves the input floating, which TTL reads as 1 and CMOS reads at random. The truth table comes out wrong even though the wiring looks right."
+            }
+        ]
+    },
+    {
         "id": "boolean-kmap-23",
         "track": "digital",
         "title": "Boolean Algebra & Logic Gate ICs",

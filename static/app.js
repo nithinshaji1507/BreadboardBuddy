@@ -72,9 +72,9 @@ const ACCENTS = [
 ];
 function currentTheme() { return localStorage.getItem("cc_theme") || "dark"; }
 
-/* Ultra dark background: "print" (fingerprint + glass modules) or "dots" (dot matrix, solid black modules).
-   Saved in the browser as cc_bg. */
-function currentBg() { return localStorage.getItem("cc_bg") === "dots" ? "dots" : "print"; }
+/* Ultra dark background: "dots" (dot matrix, the default) or "print" (fingerprint). Both sit behind glass
+   modules. Saved in the browser as cc_bg. */
+function currentBg() { return localStorage.getItem("cc_bg") === "print" ? "print" : "dots"; }
 /* cursor: "iron" (soldering iron, default), "wand" or "default" (the normal system cursor). Saved as cc_cursor. */
 function currentCursor() { const c = localStorage.getItem("cc_cursor"); return c === "wand" || c === "default" ? c : "iron"; }
 function applyCursor(c) {
@@ -86,7 +86,7 @@ function applyCursor(c) {
     b.classList.toggle("on", b.dataset.cursorPick === c); b.setAttribute("aria-checked", b.dataset.cursorPick === c);
   });
 }
-function setBg(b) { localStorage.setItem("cc_bg", b === "dots" ? "dots" : "print"); applyTheme(currentTheme()); }
+function setBg(b) { localStorage.setItem("cc_bg", b === "print" ? "print" : "dots"); applyTheme(currentTheme()); }
 
 function applyTheme(t) {
   if (!THEME_BG[t]) t = "dark";
@@ -95,7 +95,6 @@ function applyTheme(t) {
   html.classList.toggle("ultra", t === "ultra");
   html.classList.toggle("bg-print", t === "ultra" && bg === "print");
   html.classList.toggle("bg-dots", t === "ultra" && bg === "dots");
-  if (t === "ultra" && bg === "print") { ensureFingerprint(); startGlass(); }
   localStorage.setItem("cc_theme", t);
   setThemeIcon(t);
   applyAccent();
@@ -108,88 +107,48 @@ function applyTheme(t) {
   if (state.mode === "lab" && state.subtab === "builder") { renderBoard(); renderScope(); }
 }
 /* Minimal fingerprint texture for ultra dark: concentric, slightly wobbly ridge loops around a core,
-   each with a few breaks (ridge endings), stroked with a grey gradient and faded at the edges.
-   The same ridges are drawn a second time in the accent colour, clipped to the glass modules
-   (see glassFrame), so the print turns accent-coloured only where the glass covers it.
-   Seeded, so it looks the same on every visit. */
-function fingerprintSvg() {
-  let seed = 7;
-  const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
-  const cx = 960, cy = 500, rings = 34, steps = 180;
-  let paths = "";
-  for (let i = 0; i < rings; i++) {
-    const base = 14 + i * 20;
-    let d = "";
-    for (let k = 0; k <= steps; k++) {
-      const t = k / steps * Math.PI * 2;
-      // every ridge is a scaled copy of one wobbly, slightly egg-shaped loop, so neighbours never cross
-      const wob = 1 + .045 * Math.sin(3 * t + .6) + .025 * Math.sin(5 * t + 1.3) + .012 * Math.sin(9 * t + 2.1);
-      const egg = Math.sin(t) > 0 ? 1 - .1 * Math.sin(t) ** 2 : 1;      // a little flatter at the bottom
-      const x = cx + base * wob * Math.cos(t);
-      const y = cy + base * 1.28 * wob * egg * Math.sin(t);
-      d += `${k ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`;
+   each with a few breaks (ridge endings), faded at the edges. Seeded, so it looks the same on every visit.
+   It is drawn once into two still images: a grey one for the page and an accent-coloured one that the glass
+   modules use as their own background. Both are pinned to the screen (background-attachment: fixed) so they
+   line up exactly, and the print looks lit up only where the glass covers it. No script runs while scrolling. */
+let fpRidges = "";
+function fingerprintSvg(stroke, opacity) {
+  const cx = 960, cy = 500;
+  if (!fpRidges) {
+    let seed = 7;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+    for (let i = 0; i < 34; i++) {
+      const base = 14 + i * 20;
+      let d = "";
+      for (let k = 0; k <= 180; k++) {
+        const t = k / 180 * Math.PI * 2;
+        // every ridge is a scaled copy of one wobbly, slightly egg-shaped loop, so neighbours never cross
+        const wob = 1 + .045 * Math.sin(3 * t + .6) + .025 * Math.sin(5 * t + 1.3) + .012 * Math.sin(9 * t + 2.1);
+        const egg = Math.sin(t) > 0 ? 1 - .1 * Math.sin(t) ** 2 : 1;      // a little flatter at the bottom
+        d += `${k ? "L" : "M"}${(cx + base * wob * Math.cos(t)).toFixed(0)} ${(cy + base * 1.28 * wob * egg * Math.sin(t)).toFixed(0)}`;
+      }
+      // ridge endings: long dashes with a few short gaps, different on every ridge
+      const gaps = [];
+      for (let g = 0; g < 2 + Math.floor(rnd() * 3); g++) gaps.push(Math.round(160 + rnd() * 420), Math.round(14 + rnd() * 22));
+      fpRidges += `<path d="${d}" stroke-dasharray="${gaps.join(" ")}" stroke-dashoffset="${Math.round(rnd() * 500)}"/>`;
     }
-    // ridge endings: long dashes with a few short gaps, different on every ridge
-    const gaps = [];
-    for (let g = 0; g < 2 + Math.floor(rnd() * 3); g++) gaps.push(Math.round(160 + rnd() * 420), Math.round(14 + rnd() * 22));
-    paths += `<path d="${d}" stroke-dasharray="${gaps.join(" ")}" stroke-dashoffset="${Math.round(rnd() * 500)}"/>`;
   }
-  // the print in viewBox units, scaled to cover the screen; drawn once, reused for the accent copy
-  const inner = body => `<svg viewBox="-100 -100 1600 1100" preserveAspectRatio="xMidYMid slice" width="100%" height="100%" overflow="visible">${body}</svg>`;
-  return `<svg class="fp-svg" width="100%" height="100%" aria-hidden="true">
-    <defs><clipPath id="fpGlass" clipPathUnits="userSpaceOnUse"></clipPath></defs>
-    <g class="fp-par">${inner(`
-      <defs>
-        <linearGradient id="fpGrad" gradientUnits="userSpaceOnUse" x1="300" y1="-100" x2="1300" y2="1000">
-          <stop offset="0" stop-color="#9A9A9A"/><stop offset=".55" stop-color="#525252"/><stop offset="1" stop-color="#1E1E1E"/>
-        </linearGradient>
-        <radialGradient id="fpFade" gradientUnits="userSpaceOnUse" cx="${cx}" cy="${cy}" r="820">
-          <stop offset=".4" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
-        </radialGradient>
-        <mask id="fpMask" maskUnits="userSpaceOnUse" x="-400" y="-400" width="2200" height="1700"><rect x="-400" y="-400" width="2200" height="1700" fill="url(#fpFade)"/></mask>
-        <g id="fpRidges">${paths}</g>
-      </defs>
-      <g class="fp-grey" fill="none" stroke="url(#fpGrad)" stroke-width="2.6" stroke-linecap="round" mask="url(#fpMask)"><use href="#fpRidges"/></g>`)}
-    </g>
-    <g clip-path="url(#fpGlass)"><g class="fp-par">${inner(
-      `<g class="fp-accent" fill="none" stroke-width="2.6" stroke-linecap="round" mask="url(#fpMask)"><use href="#fpRidges"/></g>`)}</g></g>
-  </svg>`;
+  const paint = stroke === "grey"
+    ? `<linearGradient id="g" gradientUnits="userSpaceOnUse" x1="300" y1="-100" x2="1300" y2="1000"><stop offset="0" stop-color="#9A9A9A"/><stop offset=".55" stop-color="#525252"/><stop offset="1" stop-color="#1E1E1E"/></linearGradient>`
+    : "";
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-100 -100 1600 1100" width="1600" height="1100"><defs>${paint}
+    <radialGradient id="f" gradientUnits="userSpaceOnUse" cx="${cx}" cy="${cy}" r="820"><stop offset=".4" stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <mask id="m" maskUnits="userSpaceOnUse" x="-100" y="-100" width="1600" height="1100"><rect x="-100" y="-100" width="1600" height="1100" fill="url(#f)"/></mask></defs>
+    <g fill="none" stroke="${stroke === "grey" ? "url(#g)" : stroke}" stroke-opacity="${opacity}" stroke-width="2.6" stroke-linecap="round" mask="url(#m)">${fpRidges}</g></svg>`;
 }
-function ensureFingerprint() {
-  if (document.querySelector(".fp-bg")) return;
-  const div = document.createElement("div");
-  div.className = "fp-bg";
-  div.innerHTML = fingerprintSvg();
-  document.body.prepend(div);
-  window.addEventListener("pointermove", e => {
-    glass.px = (e.clientX / innerWidth - .5) * -16;      // the print drifts a little against the pointer
-    glass.py = (e.clientY / innerHeight - .5) * -12;
-  }, { passive: true });
-}
-
-/* Each frame while the fingerprint is showing: move the print for the parallax, and copy the glass
-   modules' rectangles into the clip path so the accent-coloured print shows only under the glass.
-   The DOM is only touched when something actually changed. */
-const GLASS_SEL = "header.lab-nav, .sidebar, .panel, .lp-hero, .lp-how, .lp-track, .lp-tools, .lp-foot, .chat-dock.open, .modal-bg.open .modal-card, .chat-fab";
-const glass = { raf: 0, px: 0, py: 0, x: 0, y: 0, clip: "", tf: "" };
-function startGlass() { if (!glass.raf) glass.raf = requestAnimationFrame(glassFrame); }
-function glassFrame() {
-  if (!document.documentElement.classList.contains("bg-print")) { glass.raf = 0; return; }
-  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  glass.x += ((still ? 0 : glass.px) - glass.x) * .08;
-  glass.y += ((still ? 0 : glass.py) - glass.y) * .08;
-  const scrollShift = still ? 0 : Math.max(-160, -window.scrollY * .05);   // the print scrolls slower than the page
-  const tf = `translate(${glass.x.toFixed(1)}px, ${(glass.y + scrollShift).toFixed(1)}px)`;
-  if (tf !== glass.tf) { glass.tf = tf; document.querySelectorAll(".fp-par").forEach(g => g.style.transform = tf); }
-  let clip = "";
-  document.querySelectorAll(GLASS_SEL).forEach(el => {
-    const r = el.getBoundingClientRect();
-    if (r.width < 2 || r.height < 2 || r.bottom < 0 || r.top > innerHeight) return;
-    const rad = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 0;
-    clip += `<rect x="${r.left.toFixed(1)}" y="${r.top.toFixed(1)}" width="${r.width.toFixed(1)}" height="${r.height.toFixed(1)}" rx="${rad}"/>`;
-  });
-  if (clip !== glass.clip) { glass.clip = clip; const cp = document.getElementById("fpGlass"); if (cp) cp.innerHTML = clip; }
-  glass.raf = requestAnimationFrame(glassFrame);
+const fpCache = {};
+function paintFingerprint() {
+  const html = document.documentElement;
+  if (!html.classList.contains("bg-print")) return;
+  const acc = getComputedStyle(html).getPropertyValue("--accent").trim() || "#F5A524";
+  const url = (k, svg) => fpCache[k] || (fpCache[k] = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`);
+  html.style.setProperty("--fp-grey", url("grey", fingerprintSvg("grey", .5)));
+  html.style.setProperty("--fp-accent", url(acc, fingerprintSvg(acc, .38)));
 }
 
 /* Easter egg: type "lumos" anywhere (not in a text box, not on the breadboard where letters add parts)
@@ -304,6 +263,7 @@ function applyAccent() {
     st.setProperty("--on-accent", on);
     st.setProperty("--neon", acc);
   }
+  paintFingerprint();
   renderSettings();
 }
 function setAccent(hex) {

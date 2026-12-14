@@ -280,10 +280,6 @@ html.ultra {
   --glow: 0 0 0 1px color-mix(in srgb, var(--neon-c) 18%, transparent), 0 0 16px -4px color-mix(in srgb, var(--neon-c) 55%, transparent);
 }
 html.ultra body { background: #000; }
-/* fingerprint texture (drawn by fingerprintSvg in app.js): fixed behind the page, grey gradient ridges */
-.fp-bg { display: none; position: fixed; inset: 0; z-index: 0; pointer-events: none; }
-.fp-bg svg { width: 100%; height: 100%; display: block; }
-html.ultra.bg-print .fp-bg { display: block; }
 html.ultra .shell { position: relative; z-index: 2; }
 html.ultra .sidebar, html.ultra .panel, html.ultra .canvas-wrap, html.ultra .box, html.ultra .chat-dock,
 html.ultra .modal-card, html.ultra .lp-hero, html.ultra .lp-scope, html.ultra .chat-fab, html.ultra .toast {
@@ -371,7 +367,6 @@ html.ultra .msg.bot, html.ultra .msg.ai, html.ultra .chip, html.ultra .btn:not(.
   background: radial-gradient(circle 200px at var(--mx) var(--my), rgba(255,248,225,.38), rgba(255,236,190,.14) 35%, rgba(255,230,170,.04) 60%, transparent 75%); }
 html.lumos .lumos-light { opacity: 1; }
 html[data-theme="light"] .lumos-light { background: radial-gradient(circle 190px at var(--mx) var(--my), rgba(255,214,120,.22), transparent 72%); mix-blend-mode: multiply; }
-html.lumos.bg-print .fp-grey { opacity: .8; }
 @media (prefers-reduced-motion: reduce) { .lumos-light { transition: none; } }
 
 /* hidden "invisible ink" notes: only visible inside the lumos light (masked to the pointer) */
@@ -405,49 +400,51 @@ html[data-theme="light"] .secret-ink span { text-shadow: none; }
   header .nav-signin + .nav-cta { margin-left: 0; }
 }
 
-/* ---------- ultra dark backgrounds ---------- */
-/* dot matrix option */
-html.ultra.bg-dots body { background: #000 radial-gradient(rgba(255,255,255,.10) .7px, transparent 1px) 0 0 / 14px 14px fixed; }
-html.ultra.bg-dots .lp-hero-bg { background-image: radial-gradient(#222 .8px, transparent 1.1px); background-size: 14px 14px; }
-/* fingerprint option: the print sits behind see-through glass panels */
-.fp-grey { opacity: .5; transition: opacity .6s; }
-.fp-accent { stroke: var(--accent); opacity: .62; }
-/* glass that brightens what is behind it, like a lens: a thin tint, a sheen across the top-left,
-   and a backdrop filter that lifts the brightness of the print */
-html.bg-print {
-  --glass-bg: linear-gradient(140deg, rgba(255,255,255,.14), rgba(255,255,255,.04) 32%, rgba(255,255,255,0) 58%), rgba(8,8,12,.34);
-  --glass-fx: blur(3.5px) brightness(1.75) saturate(1.4);
-  --glass-edge: inset 0 1px 0 rgba(255,255,255,.16), inset 1px 0 0 rgba(255,255,255,.06);
+/* ---------- ultra dark backgrounds: dot matrix (default) or fingerprint, behind glass ----------
+   The page shows the pattern faintly. Every glass panel draws the same pattern again, brighter and in the
+   accent colour, pinned to the screen (fixed) so both copies line up exactly: looking through the glass
+   lights the pattern up. Plain CSS backgrounds, no blur filter and no script, so scrolling stays smooth.
+   The fingerprint images come from paintFingerprint in app.js (--fp-grey, --fp-accent). */
+html.ultra.bg-dots {
+  --pat-page: radial-gradient(rgba(255,255,255,.17) .8px, transparent 1.1px) 0 0 / 14px 14px fixed;
+  --pat-glass: radial-gradient(color-mix(in srgb, var(--neon-c) 62%, transparent) .9px, transparent 1.3px) 0 0 / 14px 14px fixed;
 }
-.fp-par { will-change: transform; }
-html.bg-print .sidebar, html.bg-print .panel, html.bg-print .lp-hero, html.bg-print .chat-dock,
-html.bg-print .modal-card, html.bg-print .chat-fab {
+html.ultra.bg-print {
+  --pat-page: var(--fp-grey, none) center / cover no-repeat fixed;
+  --pat-glass: var(--fp-accent, none) center / cover no-repeat fixed;
+}
+html.ultra.bg-dots body, html.ultra.bg-print body { background: var(--pat-page), #000; }
+html.ultra.bg-dots, html.ultra.bg-print {
+  --glass-bg: linear-gradient(140deg, rgba(255,255,255,.12), rgba(255,255,255,.035) 32%, rgba(255,255,255,0) 58%),
+              var(--pat-glass), rgba(8,8,12,.6);
+  --glass-edge: inset 0 1px 0 rgba(255,255,255,.14), inset 1px 0 0 rgba(255,255,255,.05);
+}
+html.bg-dots .sidebar, html.bg-dots .panel, html.bg-dots .lp-hero, html.bg-dots .chat-dock, html.bg-dots .modal-card, html.bg-dots .chat-fab,
+html.bg-print .sidebar, html.bg-print .panel, html.bg-print .lp-hero, html.bg-print .chat-dock, html.bg-print .modal-card, html.bg-print .chat-fab,
+html.bg-dots .lp-how, html.bg-dots .lp-track, html.bg-dots .lp-tools, html.bg-dots .lp-foot,
+html.bg-print .lp-how, html.bg-print .lp-track, html.bg-print .lp-tools, html.bg-print .lp-foot {
   background: var(--glass-bg) !important;
-  -webkit-backdrop-filter: var(--glass-fx); backdrop-filter: var(--glass-fx);
+  border: 1px solid color-mix(in srgb, var(--neon-c) 55%, transparent) !important;
   box-shadow: var(--glass-edge), var(--glow) !important;
 }
-html.bg-print header.lab-nav { background: rgba(0,0,0,.55); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
-/* panels inside a glass panel stay lightly frosted so the text on them stays easy to read */
-html.bg-print .panel .box, html.bg-print .panel .canvas-wrap, html.bg-print .sidebar .topic-item.active { background: rgba(0,0,0,.5) !important; }
-html.bg-print .lp-scope { background: #0B0D10 !important; }
-@media (prefers-reduced-motion: reduce) { .fp-par { will-change: auto; } }
+html.bg-dots header.lab-nav, html.bg-print header.lab-nav { background: rgba(0,0,0,.82); }
+/* boxes inside a glass panel are nearly solid, so text and the breadboard stay easy to read */
+html.bg-dots .panel .box, html.bg-dots .panel .canvas-wrap, html.bg-dots .sidebar .topic-item.active,
+html.bg-print .panel .box, html.bg-print .panel .canvas-wrap, html.bg-print .sidebar .topic-item.active { background: rgba(0,0,0,.78) !important; }
+html.bg-dots .lp-scope, html.bg-print .lp-scope { background: #0B0D10 !important; }
 .seg-2 { grid-template-columns: repeat(2, 1fr); }
 
-/* fingerprint mode: the home-page lists get their own glass panels so they read clearly over the print */
-html.bg-print .lp-how, html.bg-print .lp-track, html.bg-print .lp-tools, html.bg-print .lp-foot {
-  background: var(--glass-bg);
-  -webkit-backdrop-filter: var(--glass-fx); backdrop-filter: var(--glass-fx);
-  border: 1px solid color-mix(in srgb, var(--neon-c) 55%, transparent); border-radius: 10px; box-shadow: var(--glass-edge), var(--glow);
-}
-html.bg-print .lp-how { padding: 0 22px 18px; }
-html.bg-print .lp-how > div:first-child { padding-left: 0; }
-html.bg-print .lp-track { padding: 16px 18px 8px; }
-html.bg-print .lp-track li:last-child button { border-bottom: 0; }
-html.bg-print .lp-tools { overflow: hidden; border-top-width: 1px; }
-html.bg-print .lp-tool { border-color: color-mix(in srgb, var(--neon-c) 22%, transparent); }
-html.bg-print .lp-foot { padding: 20px 22px; margin-top: 56px; }
-html.bg-print .lp-sec > h2, html.bg-print .lp-sub { text-shadow: 0 1px 10px #000, 0 0 2px #000; }
-@media (max-width: 640px) { html.bg-print .lp-how { padding: 0 16px 8px; } }
+/* the home-page lists become their own glass panels so they read clearly over the pattern */
+html.ultra .lp-how, html.ultra .lp-track, html.ultra .lp-tools, html.ultra .lp-foot { border-radius: 10px; }
+html.ultra .lp-how { padding: 0 22px 18px; }
+html.ultra .lp-how > div:first-child { padding-left: 0; }
+html.ultra .lp-track { padding: 16px 18px 8px; }
+html.ultra .lp-track li:last-child button { border-bottom: 0; }
+html.ultra .lp-tools { overflow: hidden; }
+html.ultra .lp-tool { border-color: color-mix(in srgb, var(--neon-c) 22%, transparent); }
+html.ultra .lp-foot { padding: 20px 22px; margin-top: 56px; }
+html.ultra .lp-sec > h2, html.ultra .lp-sub { text-shadow: 0 1px 10px #000, 0 0 2px #000; }
+@media (max-width: 640px) { html.ultra .lp-how { padding: 0 16px 8px; } }
 
 /* the runaway "I WANT TO SIGN IN" button */
 .signin-card { overflow: hidden; }

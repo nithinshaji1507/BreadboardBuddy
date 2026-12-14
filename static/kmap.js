@@ -293,6 +293,11 @@
               </div>
             </div>
             <div class="box">
+              <div class="sl-head">Truth table</div>
+              <div class="ll-tablewrap"><table id="kmTable" class="sl-table km-table"></table></div>
+              <p class="km-hint">Click a row to change F, just like clicking the map.</p>
+            </div>
+            <div class="box">
               <div class="sl-head">Prime implicants <span id="kmPiHead"></span></div>
               <div class="ll-tablewrap"><table id="kmPrimes" class="sl-table km-ptable"></table></div>
               <p class="km-hint">A prime implicant is a group that cannot be made any bigger. ★ Essential: it is the only group covering some cell, so every minimal answer must use it.</p>
@@ -312,11 +317,6 @@
               <p>4. The edges wrap: left meets right, top meets bottom, and the four corners are neighbours.</p>
               <p>5. Use an X only when it makes a group bigger. An X never needs to be covered.</p>
               <p>6. Read a group: a variable that changes inside it drops out. SOP: stays 1 → A, stays 0 → A'. POS: stays 0 → A, stays 1 → A'.</p>
-            </div>
-            <div class="box">
-              <div class="sl-head">Truth table</div>
-              <div class="ll-tablewrap"><table id="kmTable" class="sl-table km-table"></table></div>
-              <p class="km-hint">Click a row to change F, just like clicking the map.</p>
             </div>
           </div>
         </div>

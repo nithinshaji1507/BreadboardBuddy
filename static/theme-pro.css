@@ -600,3 +600,7 @@ html[data-theme="dark"] .tr-v.hi { color: #4ade80; }
 .credits { margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--line); text-align: center; font-size: 16px; color: var(--mut); }
 .credits b { color: var(--fg); font-weight: 800; font-size: 20px; }
 @media (max-width: 640px) { .credits { font-size: 14px; } .credits b { font-size: 17px; } }
+
+/* K-map lab: truth table under the map, kept compact so 4-variable tables (16 rows) don't take over */
+.km-main .km-table { max-width: 420px; }
+.km-main .km-table td, .km-main .km-table th { padding: 3px 10px; }

@@ -294,7 +294,7 @@
   }
  
   const LADDERS = {
-    ohms_law: { src: DC("v1", "V"), seq: [{ series: R("r1", "R1") }, { branches: [[R("r2", "R2")]] }],
+    ohms_law: { src: { kind: "dc", get lines() { return ["V", fmtV(prop("v1", "v", 10))]; } }, seq: [{ series: R("r1", "R1") }, { branches: [[R("r2", "R2")]] }],
                 note: "Vo = V × R2 / (R1 + R2)." },
     clip_ser_pos: series(false), clip_ser_neg: series(true),
     clip_ser_pos_pbias: series(false, "p"), clip_ser_pos_nbias: series(false, "n"),

@@ -269,6 +269,13 @@
                { e: "AB · 1 + Cin(A ⊕ B)", law: "COMP", note: "Cin' + Cin = 1, and A'B + AB' = A ⊕ B" },
                { e: "AB + Cin(A ⊕ B)", law: "IDENT", note: "this is exactly the two-half-adder circuit: the OR combines AB and Cin(A ⊕ B)" }],
       ics: "7486 (2 XOR), 7408 (2 AND), 7432 (1 OR)",
+      fixed: {
+        at: { A: [48, 60], B: [48, 104], Cin: [48, 320], x1: [220, 72], a1: [220, 212], x2: [440, 84], a2: [440, 212],
+              o1: [590, 270], "out:S": [740, 84], "out:Cout": [740, 270] },
+        swap: ["o1"],
+        via: { "x1.0": [], "x1.1": [190], "a1.0": [160], "a1.1": [130], "x2.0": [], "x2.1": [380],
+               "a2.0": [330], "a2.1": [380], "o1.0": [300], "o1.1": [545], "out:S": [], "out:Cout": [] },
+      },
     },
     fa_sop: {
       group: "Adders", name: "Full Adder (K-map SOP form)", inputs: ["A", "B", "Cin"],
@@ -324,6 +331,13 @@
                { e: "A'B + Bin(A ⊕ B)'", law: "IDENT", note: "this is the two-half-subtractor circuit: NOT the first XOR, AND it with Bin, then OR with A'B" },
                { e: "A'B + A'Bin + BBin", law: "KMAP", note: "the same function read from the K-map" }],
       ics: "7486 (2 XOR), 7404 (2 NOT), 7408 (2 AND), 7432 (1 OR)",
+      fixed: {
+        at: { Bin: [48, 40], A: [48, 100], B: [48, 144], x1: [310, 112], n1: [180, 282], a1: [310, 270], x2: [640, 100],
+              n2: [520, 188], a2: [640, 200], o1: [760, 258], "out:D": [910, 100], "out:Bout": [910, 258] },
+        swap: ["a1", "x2", "o1"],
+        via: { "x1.0": [], "x1.1": [284], "n1.0": [130], "a1.0": [], "a1.1": [262], "x2.0": [], "x2.1": [410],
+               "n2.0": [490], "a2.0": [], "a2.1": [410, 88, 450, 240, 612], "o1.0": [], "o1.1": [728], "out:D": [], "out:Bout": [] },
+      },
     },
     addsub1: {
       group: "Subtractors", name: "1-bit Adder/Subtractor (mode M)", inputs: ["A", "B", "M"],
@@ -559,9 +573,19 @@
   const halfH = g => Math.max(24, (g[2].length - 1) * 6 + 12);
   const hasBubble = type => /^(nand|nor|not|xnor)$/.test(type);
 
+  /* A circuit can set "fixed" to be drawn like its textbook diagram instead of being placed automatically:
+     at   = [x, y] of every input, gate and "out:NAME"
+     swap = two-input gates whose first input is drawn on the lower pin
+     via  = path of each wire ("gate.inputIndex" or "out:NAME"): turn points as alternating x, y, x, ...
+            ([] = straight line, [x] = one vertical run at x) */
   function layout(c) {
     const level = levels(c), pos = {};
     const maxL = Math.max(...c.gates.map(g => level[g[0]]));
+    if (c.fixed) {
+      Object.entries(c.fixed.at).forEach(([id, [x, y]]) => { pos[id] = { x, y }; });
+      const outX = pos["out:" + c.outputs[0][0]].x;
+      return { pos, level, maxL, outX, W: outX + 110, H: Math.max(...Object.values(pos).map(p => p.y)) + 60 };
+    }
     const height = Math.max(c.inputs.length * 74, 220);
     c.inputs.forEach((n, i) => { pos[n] = { x: 48, y: 70 + i * 74 + (height - c.inputs.length * 74) / 2 }; });
 
@@ -598,6 +622,7 @@
     const g = c.gates.find(x => x[0] === id), p = L.pos[id];
     const n = g[2].length;
     if (n === 1) return [p.x, p.y];
+    if (c.fixed && c.fixed.swap.includes(id)) k = n - 1 - k;
     return [p.x, p.y + (k - (n - 1) / 2) * (n > 2 ? 12 : 24)];
   }
   function srcPoint(c, L, s) {
@@ -605,7 +630,39 @@
   }
 
   /* ---------- wire routing (same idea as the breadboard router) ---------- */
+  function routeFixed(c, L) {
+    const wires = [];
+    const add = (key, net, a, b) => {
+      const pts = [a];
+      let [x, y] = a;
+      c.fixed.via[key].forEach((t, i) => { if (i % 2) y = t; else x = t; pts.push([x, y]); });
+      if (y !== b[1]) pts.push([x, b[1]]);
+      pts.push(b);
+      wires.push({ net, pts });
+    };
+    c.gates.forEach(([id, , src]) => src.forEach((s, k) => add(`${id}.${k}`, s, srcPoint(c, L, s), gateIn(c, L, id, k))));
+    c.outputs.forEach(([name, g]) => { const p = L.pos["out:" + name]; add("out:" + name, g, gateOut(c, L, g), [p.x - 18, p.y]); });
+
+    // a junction dot goes wherever wires of one net leave a point in three or more directions
+    const dots = [];
+    wires.forEach(w => w.pts.slice(1, -1).forEach(p => {
+      if (dots.some(d => d.p[0] === p[0] && d.p[1] === p[1])) return;
+      const dirs = new Set();
+      wires.filter(o => o.net === w.net).forEach(o => o.pts.slice(1).forEach((b, i) => {
+        const a = o.pts[i], k = a[1] === b[1] ? 0 : 1;   // k: the axis this segment runs along
+        if (a[1 - k] !== p[1 - k]) return;
+        const lo = Math.min(a[k], b[k]), hi = Math.max(a[k], b[k]);
+        if (p[k] < lo || p[k] > hi) return;
+        if (p[k] > lo) dirs.add(k + "-");
+        if (p[k] < hi) dirs.add(k + "+");
+      }));
+      if (dirs.size > 2) dots.push({ p, net: w.net });
+    }));
+    return { wires, dots };
+  }
+
   function route(c, L) {
+    if (c.fixed) return routeFixed(c, L);
     const boxes = [];
     c.gates.forEach(g => {
       const p = L.pos[g[0]], h = halfH(g);

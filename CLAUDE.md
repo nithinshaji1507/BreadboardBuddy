@@ -17,13 +17,15 @@ Interactive electronics teaching website for first-year engineering students
 - app.py: Flask API (topics, AI quiz questions /api/quiz-generate, streaming AI tutor /api/chat as NDJSON), .env loader
 - topics.py: all topic text, steps, formulas, quizzes, which simulators each topic shows
 - templates/index.html: page shell; script order matters:
-  circuit-data, engine, board, scope, schematic, switch-logic, kmap, logic-lab, boolean-lab, rescode, app
+  circuit-data, engine, board, scope, schematic, switch-logic, kmap, logic-lab, ic-presets, boolean-lab, rescode, app
 - static/circuit-data.js: COMP_DEFS (parts, pins) and PRESETS (ready-made circuits)
 - static/engine.js: MNA circuit solver (diodes/LEDs piecewise-linear, backward-Euler capacitors, NPN)
 - static/board.js: breadboard drawing, wire router, inspector, part rotation (c.rot = 0/90/180/270)
 - static/schematic.js: textbook circuit diagrams + auto diagrams drawn from the user's board
 - static/scope.js: oscilloscope (auto time/div from frequency)
 - static/logic-lab.js: gate-level logic simulator, signal trace, algebra derivations with law chips
+- static/ic-presets.js: builds ready-made 74xx boards (PRESETS["ic_<id>"]) from LogicLab.CIRCUITS: add an id and its
+  opening switch states to BOARDS, then list "ic_<id>" in the topic's variants
 - static/boolean-lab.js: Boolean converter (De Morgan steps, NAND/NOR-only, SOP<->POS)
 - static/kmap.js, static/switch-logic.js: K-map lab and switch logic simulator
 - static/rescode.js: resistor colour code lab (3/4/5 band picker, value -> colours, "Test me"); topic flag "rescode"

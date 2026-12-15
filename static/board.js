@@ -128,7 +128,8 @@ function renderComponentArt(c, def, sim, stroke, sw, isDark) {
           ${st.on && !st.burnt ? `<circle cx="38" cy="24" r="22" fill="${c.props.color}" opacity="0.32"/>` : ""}
           <circle cx="38" cy="24" r="14" fill="${glow}" stroke="${stroke}" stroke-width="${sw}"/>
           <circle cx="33" cy="19" r="3.5" fill="#fff" opacity="0.65"/>
-          ${st.burnt ? `<text x="38" y="29" text-anchor="middle" font-size="15" font-weight="700" fill="#EF4444">✕</text>` : ""}`;
+          ${st.burnt ? `<text x="38" y="29" text-anchor="middle" font-size="15" font-weight="700" fill="#EF4444">✕</text>` : ""}
+          ${c.props.name ? `<text x="38" y="${compRot(c) === 180 ? -1 : 49}" text-anchor="middle" font-size="11" font-weight="800" fill="${labelFill}">${c.props.name}</text>` : ""}`;
   } else if (c.type === "dc_v") {
     g += `<rect width="${def.w}" height="${def.h}" rx="7" fill="#172a46" stroke="${stroke}" stroke-width="${sw}"/>
           <rect x="0" y="0" width="24" height="${def.h}" rx="7" fill="#d97706"/>
@@ -145,12 +146,13 @@ function renderComponentArt(c, def, sim, stroke, sw, isDark) {
           <line x1="18" y1="29" x2="38" y2="29" stroke="${gCol}" stroke-width="3"/>
           <line x1="24" y1="36" x2="32" y2="36" stroke="${gCol}" stroke-width="3"/>`;
   } else if (c.type === "sw") {
+    const swName = (/^sw([A-Z]\w*)$/.exec(c.id) || [])[1];   // input switches of the ready-made logic boards: swA, swB, swCin...
     g += `<rect width="${def.w}" height="${def.h}" rx="7" fill="#1e3554" stroke="${stroke}" stroke-width="${sw}"/>
           <rect x="14" y="10" width="54" height="18" rx="4" fill="#0b1628"/>
           <rect x="${c.props.closed ? 42 : 17}" y="12" width="23" height="14" rx="3" fill="${c.props.closed ? "#22c55e" : "#ef4444"}"
                 onclick="event.stopPropagation();toggleSwitch('${c.id}')" style="cursor:pointer"/>
           <text x="41" y="40" text-anchor="middle" font-size="9" font-weight="800" fill="#f8fafc"
-                onclick="event.stopPropagation();toggleSwitch('${c.id}')" style="cursor:pointer">${c.props.closed ? "ON [Space]" : "OFF [Space]"}</text>`;
+                onclick="event.stopPropagation();toggleSwitch('${c.id}')" style="cursor:pointer">${swName ? `${swName} = ${c.props.closed ? 1 : 0} [Space]` : c.props.closed ? "ON [Space]" : "OFF [Space]"}</text>`;
   } else if (c.type === "npn") {
     g += `<line x1="4" y1="35" x2="34" y2="35" stroke="#94a3b8" stroke-width="3"/>
           <line x1="50" y1="24" x2="62" y2="6" stroke="#94a3b8" stroke-width="3"/>
@@ -270,7 +272,8 @@ function renderWorkbenchHtml(topic) {
             <span><kbd>Space</kbd> Toggle Switch</span>
           </div>
           </details>
-          <svg id="boardSvg" viewBox="0 0 ${BOARD_W} ${BOARD_H}"${showDiagram() ? ' style="display:none"' : ""}></svg>
+          ${showDiagram() ? "" : `<p class="board-hint">Swipe sideways to see the whole board. Tap a switch to flip it. <b id="ledReadout"></b></p>`}
+          <div class="board-scroll"><svg id="boardSvg" viewBox="0 0 ${BOARD_W} ${BOARD_H}"${showDiagram() ? ' style="display:none"' : ""}></svg></div>
           <div id="schematicView" class="schematic-view"${showDiagram() ? "" : " hidden"}></div>
         </div>
  
@@ -345,7 +348,7 @@ function getPinPos(comp, pinId) {
    for lying on top of another wire, for running right beside one, and for crossing a wire.
    When the simple paths all pay a penalty, it also tries detours with one more bend.
    Crossings are drawn with a small hop (see wirePath), like Tinkercad. */
-const ROUTE = { STUB: 14, GRID: 10, HIT_PART: 4000, OVERLAP: 6, OVERLAP_SAME: 0.6, NEAR: 0.8, NEAR_GAP: 10, CROSS: 60, BEND: 8, DETOUR_GRID: 30 };
+const ROUTE = { STUB: 14, GRID: 10, HIT_PART: 4000, OVERLAP: 6, OVERLAP_SAME: 0.6, NEAR: 0.8, NEAR_GAP: 10, CROSS: 60, BEND: 8, OFF_BOARD: 3000, DETOUR_GRID: 30 };
  
 function pinExit(c, pinId) {
   const def = COMP_DEFS[c.type];
@@ -406,13 +409,14 @@ function routeWires(comps, wires) {
         }
       }
     }
+    path.forEach(p => { if (p[0] < 2 || p[0] > BOARD_W - 2 || p[1] < 2 || p[1] > BOARD_H - 2) c += ROUTE.OFF_BOARD; });
     return c + (path.length - 2) * ROUTE.BEND;
   }
  
-  const simplify = pts => pts.filter((p, i) => {
+  // drop repeated points first, then points in the middle of a straight run
+  const simplify = raw => raw.filter((p, i) => i === 0 || p[0] !== raw[i - 1][0] || p[1] !== raw[i - 1][1]).filter((p, i, pts) => {
     if (i === 0 || i === pts.length - 1) return true;
     const a = pts[i - 1], b = pts[i + 1];
-    if (p[0] === a[0] && p[1] === a[1]) return false;
     return !((a[0] === p[0] && p[0] === b[0]) || (a[1] === p[1] && p[1] === b[1]));
   });
  
@@ -503,6 +507,13 @@ function showDiagram() {
 function renderBoard() {
   if (window.Schematic) Schematic.refresh();
   const svg = $("boardSvg");
+  // phones: named LEDs as text above the board, since the LEDs may be scrolled out of view
+  const readout = $("ledReadout");
+  if (readout) {
+    const leds = (state.simResult && state.simResult.ledStatuses) || {};
+    readout.textContent = activeBoard().comps.filter(c => c.type === "led" && c.props.name)
+      .map(c => `${c.props.name} = ${leds[c.id] && leds[c.id].on ? 1 : 0}`).join("   ");
+  }
   if (!svg) return;
   const { comps, wires } = activeBoard();
   const sim = state.simResult || { V: {}, find: x => x, faults: [], warnings: [], ledStatuses: {} };

@@ -523,7 +523,6 @@
     dig_7408_7432(d) { return icGate(d, "and", "7408", ["1", "2", "3"], "Y = A · B"); },
     dig_7400(d) { return icGate(d, "nand", "7400", ["1", "2", "3"], "Y = (A · B)'"); },
     dig_7400_7402(d) { return icGate(d, "nor", "7402", ["2", "3", "1"], "Y = (A + B)'"); },
-    dig_full_adder(d) { return icGate(d, "xor", "7486", ["1", "2", "3"], "Sum = A ⊕ B"); },
     dig_7483(d) {
       inputSwitches(d);
       d.box(270, 130, 120, 110, "7483", "");
@@ -1022,7 +1021,9 @@
   }
  
   /* ---------- public API ---------- */
-  function has(id) { return !!(LADDERS[id] || CUSTOM[id]); }
+  // boards from ic-presets.js are drawn as the gate diagram they were built from
+  const logicOf = id => (typeof PRESETS !== "undefined" && PRESETS[id] && PRESETS[id].logic) || null;
+  function has(id) { return !!(LADDERS[id] || CUSTOM[id] || logicOf(id)); }
  
   function render(id) {
     const d = new D();
@@ -1030,10 +1031,11 @@
     const v = (typeof state !== "undefined" && state.topics)
       ? (state.topics.flatMap(t => t.variants).find(x => x.id === id) || {}).label : "";
     if (LADDERS[id]) { ladder(d, LADDERS[id].src, LADDERS[id].seq); note = LADDERS[id].note; }
-    else if (CUSTOM[id]) {
-      const r = CUSTOM[id](d);
+    else if (CUSTOM[id] || logicOf(id)) {
+      const lg = logicOf(id);
+      const r = lg ? logicDiagram(lg.id, lg.switches, lg.note) : CUSTOM[id](d);
       if (r && typeof r === "object" && r.raw !== undefined) {
-        return `<div class="sc-raw"><div class="sc-raw-title">${v || id}</div>${r.raw}<p class="sc-raw-note">${r.note}</p></div>`;
+        return `<div class="sc-raw"><div class="sc-raw-title">${v || id}</div><div class="sc-raw-scroll">${r.raw}</div><p class="sc-raw-note">${r.note}</p></div>`;
       }
       if (r && typeof r === "object") return d.svg(v || id, r.note, r.h);
       note = r;

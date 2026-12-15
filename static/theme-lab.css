@@ -473,3 +473,18 @@ html.ultra .lp-sec > h2, html.ultra .lp-sub { text-shadow: 0 1px 10px #000, 0 0 
   50% { box-shadow: 0 0 0 12px color-mix(in srgb, var(--accent) 0%, transparent), 0 0 38px 10px color-mix(in srgb, var(--accent) 50%, transparent); }
 }
 @media (prefers-reduced-motion: reduce) { #signinNo.beckon::before { animation: none; box-shadow: 0 0 0 3px var(--accent); } }
+
+/* gate diagrams in the Circuit diagram view: fit the panel on a computer, swipe sideways on a phone */
+.sc-raw-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+@media (min-width: 641px) { .sc-raw-scroll .ll-svg { min-width: 0; } }
+
+/* breadboard on phones: drawn at a readable size, swipe sideways to see the rest */
+.board-hint { display: none; }
+@media (max-width: 640px) {
+  .board-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  svg#boardSvg { width: 640px; max-width: none; height: auto; aspect-ratio: 680 / 465; }
+  .board-hint { display: block; margin: 0; padding: 8px 12px; font-size: 12px; color: var(--mut); }
+  .board-hint b { display: block; margin-top: 3px; white-space: pre; font-family: var(--font-mono, monospace); color: var(--accent); }
+  .canvas-wrap .schematic-view { min-height: 0; padding: 10px 0; }
+  select.variant-sel { width: 100%; text-overflow: ellipsis; }
+}

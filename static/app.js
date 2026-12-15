@@ -179,67 +179,122 @@ const SECRET_SKETCH = `<svg class="secret-sketch" viewBox="0 0 220 140" style="l
   <text x="108" y="14">R = 220 Ω</text><text x="4" y="58">9 V</text><text x="150" y="128">LED glows</text>
 </svg>`;
 
-/* Colour spells: typed like "lumos", they shoot sparks out of the wand tip and change the accent colour.
-   Until the page is reloaded, "finite" is cast or another accent is picked, clicks keep throwing a few sparks.
-   [accent, spark colours, message]. Add a line to add a spell. */
+/* Colour spells: typed like "lumos". A beam of light leaves the wand tip, climbs to the top of the page, spreads
+   along the top edge, and the accent colour slowly changes. "finite" brings the old accent back.
+   [accent, message]. Add a line to add a spell. */
 const SPELLS = {
-  vermillious: ["#FF2D2D", ["#FF2D2D", "#FF5A3C", "#FF8A5C", "#FFE3D6"], "Vermillious! Red sparks."],
-  verdimillious: ["#2BE36B", ["#2BE36B", "#12B886", "#9BF6B5", "#EFFFF3"], "Verdimillious! Green sparks."],
-  aguamenti: ["#38BDF8", ["#38BDF8", "#0EA5E9", "#A5E3FF", "#F0FAFF"], "Aguamenti! Keep water away from the breadboard."],
-  incendio: ["#FF7A1A", ["#FF7A1A", "#FF4D00", "#FFC24B", "#FFF1CF"], "Incendio! That resistor is getting warm."],
+  vermillious: ["#FF2D2D", "Vermillious!"],
+  verdimillious: ["#2BE36B", "Verdimillious!"],
+  aguamenti: ["#38BDF8", "Aguamenti! Keep water away from the breadboard."],
+  incendio: ["#FF7A1A", "Incendio! That resistor is getting warm."],
 };
-const spell = { active: null, before: null, x: null, y: null, mouse: false, parts: [], raf: 0, last: 0, canvas: null };
+const BOLT = { charge: .22, hit: .8, release: 1.15, gone: 1.75, end: 2.9 };   // seconds after casting
+const spell = { active: null, before: null, x: null, y: null, mouse: false, bolt: null, canvas: null };
 function castSpell(word) {
-  const s = SPELLS[word];
+  const [hex, msg] = SPELLS[word];
   if (!spell.active) spell.before = localStorage.getItem("cc_accent");   // "finite" goes back to this
-  setAccent(s[0]);
   spell.active = word;
-  throwSparks(spell.x ?? innerWidth / 2, spell.y ?? innerHeight * .4, innerWidth < 640 ? 90 : 150, 1);
-  showToast(s[2] + " Type finite to undo.");
+  localStorage.setItem("cc_accent", hex);                                // saved now, shown when the beam lands
+  const land = () => { fadeAccent(2400); showToast(msg + " Type finite to undo."); };
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { spell.bolt = null; land(); return; }
+  const running = !!spell.bolt, o = boltOrigin();
+  spell.bolt = { hex, land, landed: false, t0: performance.now(), last: 0, ox: o.x, oy: o.y, embers: [],
+    tx: Math.max(innerWidth * .07, Math.min(innerWidth * .93, spell.mouse ? o.x - Math.max(160, o.y * .55) : innerWidth * .5)) };
+  if (!running) requestAnimationFrame(drawBolt);
 }
-/* Sparks on a canvas that only exists while they are in the air. With a mouse they stream out of the cursor's tip
-   (the pointer position) the way the wand points, up and to the left; by touch there is no wand, so they burst. */
-function throwSparks(x, y, n, power) {
-  if (!spell.active || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const cols = SPELLS[spell.active][1];
-  const jet = spell.mouse;
-  for (let i = 0; i < n; i++) {
-    const a = jet ? -Math.PI * .75 + (Math.random() + Math.random() - 1) * .6 : Math.random() * Math.PI * 2;
-    const v = (jet ? 180 + Math.random() * 820 : 80 + Math.random() ** 2 * 620) * power;
-    spell.parts.push({ x, y, jet, vx: Math.cos(a) * v, vy: Math.sin(a) * v - (jet ? 0 : 140 * power),
-      age: jet ? -Math.random() * .45 * power : 0,                        // a stream, not one puff
-      life: (.5 + Math.random() * 1.1) * (power < 1 ? .6 : 1), w: 1 + Math.random() * 1.6, c: cols[i % cols.length] });
+// with a mouse the beam starts at the cursor's tip; by touch there is no wand, so it rises from the bottom of the screen
+function boltOrigin() { return spell.mouse && spell.x !== null ? { x: spell.x, y: spell.y } : { x: innerWidth / 2, y: innerHeight }; }
+function drawBolt(now) {
+  const b = spell.bolt, W = innerWidth, H = innerHeight;
+  if (!b || now - b.t0 > BOLT.end * 1000) {
+    spell.bolt = null;
+    if (spell.canvas) { spell.canvas.remove(); spell.canvas = null; }
+    return;
   }
-  if (!spell.canvas) {
-    const c = spell.canvas = document.createElement("canvas"), k = Math.min(devicePixelRatio || 1, 2);
-    c.className = "spell-sparks"; c.setAttribute("aria-hidden", "true");
-    c.width = innerWidth * k; c.height = innerHeight * k;
-    c.getContext("2d").scale(k, k);
+  const k = Math.min(devicePixelRatio || 1, 2);
+  let c = spell.canvas;
+  if (!c) {
+    c = spell.canvas = document.createElement("canvas");
+    c.className = "spell-beam"; c.setAttribute("aria-hidden", "true");
     document.body.appendChild(c);
   }
-  if (!spell.raf) { spell.last = performance.now(); spell.raf = requestAnimationFrame(drawSparks); }
-}
-function drawSparks(now) {
-  const dt = Math.min(.04, Math.max(0, (now - spell.last) / 1000)), g = spell.canvas.getContext("2d");
-  spell.last = now;
-  g.clearRect(0, 0, innerWidth, innerHeight);
-  g.lineCap = "round";
-  spell.parts = spell.parts.filter(p => (p.age += dt) < p.life);
-  for (const p of spell.parts) {
-    if (p.age < 0) continue;                                              // not out of the wand yet
-    if (p.jet) { p.jet = false; p.x = spell.x; p.y = spell.y; }           // leaves from wherever the tip is now
-    const drag = Math.exp(-2.2 * dt);
-    p.vx *= drag; p.vy = p.vy * drag + 520 * dt;
-    p.x += p.vx * dt; p.y += p.vy * dt;
-    const left = 1 - p.age / p.life;
-    const glow = Math.sqrt(left) * (.7 + Math.random() * .3);             // flicker
-    g.strokeStyle = p.c;
-    g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x - p.vx * .04, p.y - p.vy * .04);
-    g.globalAlpha = glow * .14; g.lineWidth = p.w * 3.6; g.stroke();        // soft halo, then the bright core
-    g.globalAlpha = glow; g.lineWidth = p.w * (.8 + left * .6); g.stroke();
+  if (c.width !== Math.round(W * k) || c.height !== Math.round(H * k)) { c.width = Math.round(W * k); c.height = Math.round(H * k); }
+  const g = c.getContext("2d"), t = Math.max(0, (now - b.t0) / 1000), dt = Math.min(.04, Math.max(0, t - b.last));
+  b.last = t;
+  g.setTransform(k, 0, 0, k, 0, 0);
+  g.clearRect(0, 0, W, H);
+  const light = currentTheme() === "light";
+  g.globalCompositeOperation = light ? "source-over" : "lighter";
+  const rgb = hexRgb(b.hex).join(","), hot = hexRgb(mixHex(b.hex, "#FFFFFF", .86)).join(",");
+  const span = (from, to) => Math.max(0, Math.min(1, (t - from) / (to - from)));
+  const soft = u => u * u * (3 - 2 * u);
+  const orb = (x, y, r, a) => {
+    if (a <= 0 || r <= 0) return;
+    const q = g.createRadialGradient(x, y, 0, x, y, r);
+    q.addColorStop(0, `rgba(${hot},${a})`); q.addColorStop(.12, `rgba(${rgb},${a * .75})`);
+    q.addColorStop(.4, `rgba(${rgb},${a * .18})`); q.addColorStop(1, `rgba(${rgb},0)`);
+    g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2);
+  };
+
+  if (t < BOLT.release) { const o = boltOrigin(); b.ox = o.x; b.oy = o.y; }   // the beam stays on the tip while it is held
+  const ox = b.ox, oy = b.oy, tx = b.tx;
+  // leaves along the wand (up and to the left), then bends up to the top edge
+  const reach = oy * .5, cx = spell.mouse ? ox - Math.min(reach, Math.max(0, ox - 10)) * .9 : ox + W * .12, cy = oy - reach * .9;
+  const head = soft(span(BOLT.charge, BOLT.hit)), tail = soft(span(BOLT.release, BOLT.gone));
+  const at = (u, strand) => {
+    const v = 1 - u, env = Math.sin(Math.PI * Math.min(1, u * 1.02)) ** .7;
+    const dx = 2 * v * (cx - ox) + 2 * u * (tx - cx), dy = 2 * v * (cy - oy) + 2 * u * (0 - cy), d = Math.hypot(dx, dy) || 1;
+    let off = Math.sin(u * 9 - t * 11) * 5 + Math.sin(u * 21 - t * 19 + 1) * 2.4;
+    if (strand) off += Math.sin(u * 17 - t * 14 + strand * Math.PI) * 11;
+    off *= env || 0;
+    return [v * v * ox + 2 * v * u * cx + u * u * tx - dy / d * off, v * v * oy + 2 * v * u * cy + dx / d * off, -dy / d, dx / d];
+  };
+  // a ribbon of light that is thin at both ends
+  const ribbon = (pts, w, fill) => {
+    const L = [], R = [], n = pts.length - 1;
+    pts.forEach(([x, y, nx, ny], i) => {
+      const u = i / n, h = w * .5 * Math.min(1, .25 + u * 3) * (b.landed ? 1 : Math.min(1, (1 - u) * 5 + .12));
+      L.push([x + nx * h, y + ny * h]); R.push([x - nx * h, y - ny * h]);
+    });
+    g.beginPath(); L.concat(R.reverse()).forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
+    g.closePath(); g.fillStyle = fill; g.fill();
+  };
+  if (head > tail) {
+    const line = strand => Array.from({ length: 71 }, (_, i) => at(tail + (head - tail) * i / 70, strand));
+    const core = line(0), pulse = .92 + .08 * Math.sin(t * 38), fade = 1 - tail * .6;
+    for (let i = 9; i >= 1; i--) ribbon(core, 5 + i * i * .75, `rgba(${rgb},${(light ? .05 : .042) * fade})`);
+    [1, 2].forEach(n => ribbon(line(n), 1.5, `rgba(${rgb},${.6 * fade})`));
+    ribbon(core, (light ? 9 : 5.5) * pulse, `rgba(${rgb},${.85 * fade})`);
+    ribbon(core, 2.4 * pulse, `rgba(${hot},${fade})`);
+    const [hx, hy] = core[70];
+    if (!b.landed) orb(hx, hy, 70, .95);
+    if (t < BOLT.hit + .2 && Math.random() < .7) {
+      b.embers.push({ x: hx, y: hy, vx: (Math.random() - .5) * 60, vy: 10 + Math.random() * 50, age: 0, life: .5 + Math.random() * .7, r: .6 + Math.random() * .8 });
+    }
   }
-  if (spell.parts.length) spell.raf = requestAnimationFrame(drawSparks);
-  else { spell.raf = 0; spell.canvas.remove(); spell.canvas = null; }
+  // light gathers at the tip first and dies away when the beam lets go
+  orb(ox, oy, 20 + 34 * soft(span(0, BOLT.charge)), .9 * soft(span(0, BOLT.charge)) * (1 - span(BOLT.release, BOLT.release + .3)));
+
+  if (t >= BOLT.hit && !b.landed) { b.landed = true; b.land(); }
+  if (b.landed) {
+    // the light runs out along the top edge in both directions
+    const a = 1 - soft(span(BOLT.hit + .5, BOLT.end)), r = 60 + (Math.max(tx, W - tx) + 200) * (1 - (1 - span(BOLT.hit, BOLT.end - .5)) ** 3);
+    const wash = g.createLinearGradient(tx - r, 0, tx + r, 0);
+    [[0, 0], [.18, .55], [.5, 1], [.82, .55], [1, 0]].forEach(([q, v]) => wash.addColorStop(q, `rgba(${rgb},${v * a})`));
+    g.fillStyle = wash; g.fillRect(tx - r, 0, r * 2, 2.5);
+    g.save(); g.translate(tx, 0); g.scale(1, Math.min(.5, 130 / r));          // soft glow hanging below the edge
+    const q = g.createRadialGradient(0, 0, 0, 0, 0, r);
+    q.addColorStop(0, `rgba(${rgb},${.34 * a})`); q.addColorStop(.5, `rgba(${rgb},${.1 * a})`); q.addColorStop(1, `rgba(${rgb},0)`);
+    g.fillStyle = q; g.fillRect(-r, 0, r * 2, r); g.restore();
+    orb(tx, 0, 120, .9 * (1 - soft(span(BOLT.hit, BOLT.gone))));
+  }
+  b.embers = b.embers.filter(e => (e.age += dt) < e.life);
+  for (const e of b.embers) {
+    e.x += e.vx * dt; e.y += e.vy * dt;
+    g.fillStyle = `rgba(${rgb},${(1 - e.age / e.life) * .8})`;
+    g.beginPath(); g.arc(e.x, e.y, e.r, 0, 7); g.fill();
+  }
+  requestAnimationFrame(drawBolt);
 }
 
 function initLumos() {
@@ -288,7 +343,7 @@ function initLumos() {
       html.classList.add("lumos");
       showToast(currentTheme() === "light" ? "Lumos! (It was already quite bright in here.) Type nox to put it out." : "Lumos! Type nox to put it out.");
     } else if (text.endsWith("finite") && (spell.active || lit)) {
-      if (spell.active) setAccent(spell.before);
+      if (spell.active) setAccent(spell.before, 1200);
       if (lit) putOut();
       showToast("Finite! Everything is back to normal.");
     } else if (text.endsWith("nox") && lit) {
@@ -300,7 +355,6 @@ function initLumos() {
   const putOut = () => html.classList.remove("lumos");
   window.castWord = cast;
   ["pointermove", "pointerover", "pointerdown"].forEach(t => window.addEventListener(t, track, { passive: true }));
-  window.addEventListener("pointerdown", e => { if (spell.active) throwSparks(e.clientX, e.clientY, 12, .45); }, { passive: true });
 }
 
 function toggleTheme() { applyTheme(currentTheme() === "light" ? "dark" : "light"); }
@@ -331,28 +385,47 @@ function normHex(v) {
   if (/^#[0-9a-f]{3}$/i.test(v)) v = "#" + v.slice(1).split("").map(x => x + x).join("");
   return /^#[0-9a-f]{6}$/i.test(v) ? v.toUpperCase() : null;
 }
+const ACCENT_PROPS = ["--accent", "--accent-2", "--accent-hover", "--accent-bg", "--on-accent", "--neon"];
+function paintAccent(acc) {
+  const st = document.documentElement.style, light = currentTheme() === "light";
+  const on = contrast(acc, "#000000") >= contrast(acc, "#FFFFFF") ? "#0B0D10" : "#FFFFFF";
+  const [r, g, b2] = hexRgb(acc);
+  st.setProperty("--accent", acc); st.setProperty("--accent-2", acc);
+  st.setProperty("--accent-hover", mixHex(acc, light ? "#000000" : "#FFFFFF", .14));
+  st.setProperty("--accent-bg", `rgba(${r},${g},${b2},${light ? .1 : .14})`);
+  st.setProperty("--on-accent", on);
+  st.setProperty("--neon", acc);
+}
+let accentFade = 0;
 function applyAccent() {
+  cancelAnimationFrame(accentFade);
   const st = document.documentElement.style, hex = normHex(localStorage.getItem("cc_accent"));
-  const props = ["--accent", "--accent-2", "--accent-hover", "--accent-bg", "--on-accent", "--neon"];
-  if (!hex) { props.forEach(p => st.removeProperty(p)); }
-  else {
-    const t = currentTheme(), bg = THEME_BG[t] || THEME_BG.dark, light = t === "light";
-    const acc = readableAccent(hex, bg);
-    const on = contrast(acc, "#000000") >= contrast(acc, "#FFFFFF") ? "#0B0D10" : "#FFFFFF";
-    const [r, g, b2] = hexRgb(acc);
-    st.setProperty("--accent", acc); st.setProperty("--accent-2", acc);
-    st.setProperty("--accent-hover", mixHex(acc, light ? "#000000" : "#FFFFFF", .14));
-    st.setProperty("--accent-bg", `rgba(${r},${g},${b2},${light ? .1 : .14})`);
-    st.setProperty("--on-accent", on);
-    st.setProperty("--neon", acc);
-  }
+  if (hex) paintAccent(readableAccent(hex, THEME_BG[currentTheme()] || THEME_BG.dark));
+  else ACCENT_PROPS.forEach(p => st.removeProperty(p));
   paintFingerprint();
   renderSettings();
 }
-function setAccent(hex) {
-  spell.active = null;                             // picking a colour ends a colour spell
-  if (hex) localStorage.setItem("cc_accent", hex); else localStorage.removeItem("cc_accent");
+/* Move slowly from the colour on screen to the saved one. */
+function fadeAccent(ms) {
+  const shown = () => normHex(getComputedStyle(document.documentElement).getPropertyValue("--accent"));
+  const from = shown();
   applyAccent();
+  const to = shown();
+  if (!from || !to || from === to) return;
+  paintAccent(from);
+  const t0 = performance.now();
+  const step = now => {
+    const u = Math.max(0, Math.min(1, (now - t0) / ms));
+    if (u >= 1) { applyAccent(); return; }
+    paintAccent(mixHex(from, to, u * u * (3 - 2 * u)));
+    accentFade = requestAnimationFrame(step);
+  };
+  accentFade = requestAnimationFrame(step);
+}
+function setAccent(hex, fadeMs) {
+  spell.active = spell.bolt = null;                // picking a colour ends a colour spell
+  if (hex) localStorage.setItem("cc_accent", hex); else localStorage.removeItem("cc_accent");
+  if (fadeMs) fadeAccent(fadeMs); else applyAccent();
 }
 
 /* settings dialog */

@@ -370,8 +370,8 @@ html.lumos .lumos-light { opacity: 1; }
 html[data-theme="light"] .lumos-light { background: radial-gradient(circle 190px at var(--mx) var(--my), rgba(255,214,120,.22), transparent 72%); mix-blend-mode: multiply; }
 @media (prefers-reduced-motion: reduce) { .lumos-light { transition: none; } }
 
-/* easter egg: sparks thrown by the colour spells (vermillious and friends) */
-.spell-sparks { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 110; pointer-events: none; }
+/* easter egg: the beam of light cast by the colour spells (vermillious and friends) */
+.spell-beam { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 110; pointer-events: none; }
 
 /* hidden "invisible ink" notes: only visible inside the lumos light (masked to the pointer) */
 html { --mx: 50vw; --my: 40vh; }

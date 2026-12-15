@@ -230,7 +230,7 @@ How the website works (use when guiding them):
 - In the lab: "📘 Ready-made circuit" shows the reference circuit; "✏️ Build it yourself" is a blank breadboard \
 with a live circuit diagram below it. "📐 Circuit diagram" toggles the textbook drawing.
 - Add parts from the left palette or with keys: R resistor, C capacitor, D diode, Z zener, V DC supply, A AC source, \
-G ground, P Vo probe, S switch, L LED, T NPN transistor, 8 7805 regulator, 1-7 74xx ICs. Click two pins to draw a wire.
+G ground, P Vo probe, S switch, L LED, T NPN transistor, 8 7805 regulator, 1-7 74xx ICs. Click two pins to draw a wire. The board is bigger than its box: drag an empty area to move it, Ctrl + scroll or the +/- buttons (pinch on a phone) to zoom, and Fit to see everything.
 - Select a part, then Ctrl+R rotates it 90°; Ctrl+Shift+R reverses a diode, LED, capacitor or battery. Space toggles \
 a switch, Del deletes. The oscilloscope shows Vi and Vo with an auto time/div.
 - Digital topics also have the Switch Logic Simulator, Logic Circuit Simulator (with a signal trace and \

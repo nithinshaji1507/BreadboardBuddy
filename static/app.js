@@ -671,6 +671,7 @@ function renderMarkdown(src) {
 /* ================= BOARD STATE ================= */
 function loadPresetInto(targetMode, presetKey) {
   const p = PRESETS[presetKey] || PRESETS.ohms_law;
+  views[targetMode] = null;
   state.boards[targetMode] = {
     comps: JSON.parse(JSON.stringify(p.comps)),
     wires: JSON.parse(JSON.stringify(p.wires)),
@@ -698,6 +699,7 @@ function sandboxIsBlank() {
 }
 
 function initBlankSandbox() {
+  views.sandbox = null;
   state.boards.sandbox = {
     comps: [
       { id: "vi_user", type: "ac_v", x: 45, y: 150, props: partDefaults("ac_v") },
@@ -732,18 +734,39 @@ function selectVariant(vId) {
  
 /* ================= EDITING ================= */
 function addComponent(type) {
-  addComponentAt(type, 170 + Math.floor(Math.random() * 170), 110 + Math.floor(Math.random() * 150));
+  const v = currentView(), def = COMP_DEFS[type];
+  const spot = freeSpot(def, v.cx - def.w / 2, v.cy - def.h / 2);
+  addComponentAt(type, spot.x, spot.y);
+  // the free spot can be outside the box when that part of the board is full: move the view to it
+  const r = boardSize();
+  if (Math.abs(spot.x + def.w / 2 - v.cx) > (r.width / v.s - def.w) / 2 || Math.abs(spot.y + def.h / 2 - v.cy) > (r.height / v.s - def.h) / 2) {
+    setView(spot.x + def.w / 2, spot.y + def.h / 2, v.s);
+  }
+}
+
+// the empty place nearest to (x, y), searched in growing rings, with room for wires around the part
+function freeSpot(def, x, y) {
+  const boxes = activeBoard().comps.map(compBox), GAP = 24, STEP = 30;
+  const free = (px, py) => px > WORLD.x0 + 6 && py > WORLD.y0 + 6 && px + def.w < WORLD.x1 - 6 && py + def.h < WORLD.y1 - 6
+    && boxes.every(b => px + def.w + GAP < b.x0 || px > b.x1 + GAP || py + def.h + GAP < b.y0 || py > b.y1 + GAP);
+  for (let ring = 0; ring < 45; ring++) {
+    let best = null, bestD = Infinity;
+    for (let i = -ring; i <= ring; i++) for (let j = -ring; j <= ring; j++) {
+      if (Math.max(Math.abs(i), Math.abs(j)) !== ring) continue;
+      const px = x + i * STEP, py = y + j * STEP, d = i * i + j * j;
+      if (d < bestD && free(px, py)) { best = { x: px, y: py }; bestD = d; }
+    }
+    if (best) return best;
+  }
+  return { x, y };
 }
  
 function addComponentAt(type, x, y) {
   const { comps } = activeBoard();
   const id = `${type}_${Math.floor(100 + Math.random() * 900)}`;
-  const clampedX = Math.max(20, Math.min(520, Math.round(x / 10) * 10));
-  const clampedY = Math.max(20, Math.min(380, Math.round(y / 10) * 10));
-  comps.push({
-    id, type, x: clampedX, y: clampedY,
-    props: partDefaults(type),
-  });
+  const c = { id, type, x: Math.round(x / 10) * 10, y: Math.round(y / 10) * 10, props: partDefaults(type) };
+  keepOnBoard(c);
+  comps.push(c);
   state.selectedCompId = id;
   runCircuitSolver();
   renderInspector();
@@ -766,10 +789,10 @@ function toggleSwitch(id) {
 // keep a (possibly rotated) part inside the board
 function keepOnBoard(c) {
   const b = compBox(c);
-  if (b.x0 < 6) c.x += 6 - b.x0;
-  if (b.y0 < 6) c.y += 6 - b.y0;
-  if (b.x1 > BOARD_W - 6) c.x -= b.x1 - (BOARD_W - 6);
-  if (b.y1 > BOARD_H - 6) c.y -= b.y1 - (BOARD_H - 6);
+  if (b.x0 < WORLD.x0 + 6) c.x += WORLD.x0 + 6 - b.x0;
+  if (b.y0 < WORLD.y0 + 6) c.y += WORLD.y0 + 6 - b.y0;
+  if (b.x1 > WORLD.x1 - 6) c.x -= b.x1 - (WORLD.x1 - 6);
+  if (b.y1 > WORLD.y1 - 6) c.y -= b.y1 - (WORLD.y1 - 6);
 }
  
 // Ctrl+R: turn the part 90° clockwise about its centre; its wires stay on the same pins
@@ -850,7 +873,9 @@ function startDrag(e, id) {
   if (!c) return;
   // offsets in board units, so dragging works on a board scaled down to fit a phone
   const p = boardPoint(e);
-  state.dragging = { id, ox: p.x - c.x, oy: p.y - c.y };
+  // a tap (no movement) on a switch's slider flips it; with a finger, anywhere on the switch will do
+  const toggle = c.type === "sw" && (e.pointerType === "touch" || !!e.target.closest("[data-toggle]"));
+  state.dragging = { id, ox: p.x - c.x, oy: p.y - c.y, cx: e.clientX, cy: e.clientY, toggle };
   // The board redraws while dragging, which removes the touched part's element. On phones the finger's
   // events stay tied to that element and are lost, so hand them to the board <svg>, which is never replaced.
   const svg = $("boardSvg");
@@ -860,39 +885,145 @@ function startDrag(e, id) {
   renderBoard();
 }
  
-function boardPoint(e) {
+/* ---------- moving around the board ----------
+   The box is a window onto a bigger board (WORLD in board.js). A view is the board point at the centre of the
+   box plus the scale in screen pixels per board unit; null means the starting view. Each board keeps its own.
+   Mouse: drag an empty area, Ctrl + scroll. Touch: one finger moves, two fingers zoom. Keys: + - 0. */
+const ZOOM_MIN = 0.25, ZOOM_MAX = 3;
+const views = { reference: null, sandbox: null };
+const touches = new Map();   // pointers now down on the board: id -> [clientX, clientY]
+let pan = null, pinch = null, justPanned = false;
+
+function boardSize() {
+  const r = $("boardSvg") && $("boardSvg").getBoundingClientRect();
+  return r && r.width ? r : { left: 0, top: 0, width: BOARD_W, height: BOARD_H };
+}
+function currentView() {
+  if (views[state.boardMode]) return views[state.boardMode];
+  const r = boardSize(), fit = Math.min(r.width / BOARD_W, r.height / BOARD_H);
+  if (r.width >= 480) return { cx: BOARD_W / 2, cy: BOARD_H / 2, s: fit };
+  const s = r.height / BOARD_H;   // phones: start at a readable size on the left side of the circuit
+  return { cx: r.width / 2 / s, cy: BOARD_H / 2, s };
+}
+function setView(cx, cy, s) {
+  views[state.boardMode] = {
+    cx: Math.max(WORLD.x0, Math.min(WORLD.x1, cx)), cy: Math.max(WORLD.y0, Math.min(WORLD.y1, cy)),
+    s: Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, s)),
+  };
+  applyBoardView();
+}
+function applyBoardView() {
   const svg = $("boardSvg");
-  const r = svg ? svg.getBoundingClientRect() : { left: 0, top: 0, width: BOARD_W, height: BOARD_H };
-  return { x: ((e.clientX - r.left) / r.width) * BOARD_W, y: ((e.clientY - r.top) / r.height) * BOARD_H };
+  if (!svg) return;
+  const r = boardSize(), v = currentView(), w = r.width / v.s, h = r.height / v.s;
+  svg.setAttribute("viewBox", `${v.cx - w / 2} ${v.cy - h / 2} ${w} ${h}`);
+}
+// zoom by a factor, keeping the board point under (clientX, clientY) in place (default: centre of the box)
+function zoomBoard(k, clientX, clientY) {
+  const r = boardSize(), v = currentView();
+  const dx = clientX === undefined ? 0 : clientX - r.left - r.width / 2, dy = clientY === undefined ? 0 : clientY - r.top - r.height / 2;
+  const s = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, v.s * k));
+  setView(v.cx + dx / v.s - dx / s, v.cy + dy / v.s - dy / s, s);
+}
+function fitBoard() {
+  const boxes = activeBoard().comps.map(compBox);
+  if (!boxes.length) { views[state.boardMode] = null; applyBoardView(); return; }
+  const x0 = Math.min(...boxes.map(b => b.x0)) - 30, x1 = Math.max(...boxes.map(b => b.x1)) + 30;
+  const y0 = Math.min(...boxes.map(b => b.y0)) - 30, y1 = Math.max(...boxes.map(b => b.y1)) + 30;
+  const r = boardSize();
+  setView((x0 + x1) / 2, (y0 + y1) / 2, Math.min(r.width / (x1 - x0), r.height / (y1 - y0), 1.5));
+}
+
+function boardPoint(e) {
+  const r = boardSize(), v = currentView();
+  return { x: v.cx + (e.clientX - r.left - r.width / 2) / v.s, y: v.cy + (e.clientY - r.top - r.height / 2) / v.s };
 }
 
 function attachBoardEvents() {
   const svg = $("boardSvg");
   if (!svg) return;
+  touches.clear(); pan = pinch = null;
   svg.onmousemove = e => {
-    const rect = svg.getBoundingClientRect();
-    state.cursorPos = {
-      x: ((e.clientX - rect.left) / rect.width) * BOARD_W - 35,
-      y: ((e.clientY - rect.top) / rect.height) * BOARD_H - 20,
-    };
+    const p = boardPoint(e);
+    state.cursorPos = { x: p.x - 35, y: p.y - 20 };
   };
+  // runs after a part's own startDrag, so state.dragging says whether a part was grabbed
+  svg.addEventListener("pointerdown", e => {
+    if (e.button > 0) return;
+    if (e.isPrimary) touches.clear();
+    justPanned = false;
+    touches.set(e.pointerId, [e.clientX, e.clientY]);
+    if (touches.size === 2) {
+      state.dragging = pan = null;
+      pinch = pinchState();
+    } else if (touches.size === 1 && !state.dragging) {
+      pan = { id: e.pointerId, x: e.clientX, y: e.clientY, view: currentView(), moved: false };
+    }
+  });
+  svg.addEventListener("wheel", e => {
+    if (!e.ctrlKey && !e.metaKey) return;   // a plain scroll still scrolls the page
+    e.preventDefault();
+    zoomBoard(Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * 0.004), e.clientX, e.clientY);
+  }, { passive: false });
+  // moving the board must not delete the wire the drag started on
+  svg.addEventListener("click", e => { if (justPanned) { justPanned = false; e.stopPropagation(); } }, true);
+  applyBoardView();
 }
- 
+function pinchState() {
+  const [a, b] = [...touches.values()];
+  return { x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2, d: Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1])) };
+}
+
 // pointer events cover mouse, touch and pen
 window.addEventListener("pointermove", e => {
-  if (!state.dragging) return;
-  const c = activeBoard().comps.find(x => x.id === state.dragging.id);
+  if (touches.has(e.pointerId)) touches.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pinch && touches.size === 2) {
+    const now = pinchState(), v = currentView();
+    justPanned = true;
+    setView(v.cx - (now.x - pinch.x) / v.s, v.cy - (now.y - pinch.y) / v.s, v.s);
+    zoomBoard(now.d / pinch.d, now.x, now.y);
+    pinch = now;
+    return;
+  }
+  if (pan && pan.id === e.pointerId) {
+    const dx = e.clientX - pan.x, dy = e.clientY - pan.y;
+    if (!pan.moved && Math.hypot(dx, dy) < 5) return;   // still a click
+    if (!pan.moved) {
+      pan.moved = justPanned = true;
+      try { $("boardSvg").setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    }
+    setView(pan.view.cx - dx / pan.view.s, pan.view.cy - dy / pan.view.s, pan.view.s);
+    return;
+  }
+  const g = state.dragging;
+  if (!g) return;
+  const c = activeBoard().comps.find(x => x.id === g.id);
   if (!c) return;
+  if (!g.moved && Math.hypot(e.clientX - g.cx, e.clientY - g.cy) < 5) return;
+  g.moved = true;
   const p = boardPoint(e);
-  c.x = Math.max(10, Math.min(540, Math.round((p.x - state.dragging.ox) / 10) * 10));
-  c.y = Math.max(10, Math.min(390, Math.round((p.y - state.dragging.oy) / 10) * 10));
+  c.x = Math.round((p.x - g.ox) / 10) * 10;
+  c.y = Math.round((p.y - g.oy) / 10) * 10;
   keepOnBoard(c);
   renderBoard();
 });
- 
-window.addEventListener("pointerup", () => { state.dragging = null; });
-window.addEventListener("pointercancel", () => { state.dragging = null; });
- 
+
+function endPointer(e) {
+  const g = state.dragging;
+  state.dragging = null;
+  if (g && g.toggle && !g.moved && e.type === "pointerup") toggleSwitch(g.id);
+  touches.delete(e.pointerId);
+  pinch = pan = null;
+  // one finger of a pinch is still down: carry on moving with it
+  if (touches.size === 1) {
+    const [id, [x, y]] = [...touches][0];
+    pan = { id, x, y, view: currentView(), moved: true };
+  }
+}
+window.addEventListener("pointerup", endPointer);
+window.addEventListener("pointercancel", endPointer);
+window.addEventListener("resize", applyBoardView);
+
 /* ---------- keyboard shortcuts ---------- */
 function setupGlobalShortcuts() {
   window.addEventListener("keydown", e => {
@@ -912,6 +1043,11 @@ function setupGlobalShortcuts() {
       toggleHelpModal(false);
       if (state.pendingPin) { state.pendingPin = null; renderBoard(); showToast("Wire cancelled"); }
       else { state.selectedCompId = null; renderBoard(); renderInspector(); }
+      return;
+    }
+    if (!e.ctrlKey && !e.metaKey && !e.altKey && ["+", "=", "-", "0"].includes(e.key)) {
+      e.preventDefault();
+      if (e.key === "0") fitBoard(); else zoomBoard(e.key === "-" ? 1 / 1.25 : 1.25);
       return;
     }
     if (e.key === "Delete" || e.key === "Backspace") {
@@ -1457,6 +1593,8 @@ async function init() {
 // Globals used by inline handlers in generated markup.
 window.toggleSwitch = toggleSwitch;
 window.startDrag = startDrag;
+window.zoomBoard = zoomBoard;
+window.fitBoard = fitBoard;
 window.clickPin = clickPin;
 window.removeWire = removeWire;
 window.updateProp = updateProp;

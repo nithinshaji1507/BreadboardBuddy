@@ -1003,7 +1003,14 @@
         if ((ends[`${c.id}.${p.id}`] || 0) >= 2) { const q = getPinPos(c, p.id); g += `<circle class="sc-dot" cx="${q.x}" cy="${q.y}" r="3.6"/>`; }
       });
     });
-    return `<svg class="sc-svg" viewBox="0 0 ${BOARD_W} ${BOARD_H}" role="img" aria-label="Circuit diagram of your board">${g}</svg>`;
+    // parts placed outside the standard area: frame the drawing around them
+    let view = [0, 0, BOARD_W, BOARD_H];
+    const bx = comps.map(compBox);
+    if (bx.some(b => b.x0 < 0 || b.y0 < 0 || b.x1 > BOARD_W || b.y1 > BOARD_H)) {
+      const x0 = Math.min(...bx.map(b => b.x0)) - 40, y0 = Math.min(...bx.map(b => b.y0)) - 40;
+      view = [x0, y0, Math.max(...bx.map(b => b.x1)) + 40 - x0, Math.max(...bx.map(b => b.y1)) + 40 - y0];
+    }
+    return `<svg class="sc-svg" viewBox="${view.join(" ")}" role="img" aria-label="Circuit diagram of your board">${g}</svg>`;
   }
  
   function autoDiagram(board, title, note) {

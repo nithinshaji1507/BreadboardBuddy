@@ -2,6 +2,8 @@
  
 const BOARD_W = 680;
 const BOARD_H = 465;
+// the whole board is 3 x 3 of these; the box on the page is a window that pans and zooms over it (app.js)
+const WORLD = { x0: -BOARD_W, y0: -BOARD_H, x1: 2 * BOARD_W, y1: 2 * BOARD_H };
  
 function isDarkTheme() {
   return document.documentElement.getAttribute("data-theme") === "dark";
@@ -148,11 +150,11 @@ function renderComponentArt(c, def, sim, stroke, sw, isDark) {
   } else if (c.type === "sw") {
     const swName = (/^sw([A-Z]\w*)$/.exec(c.id) || [])[1];   // input switches of the ready-made logic boards: swA, swB, swCin...
     g += `<rect width="${def.w}" height="${def.h}" rx="7" fill="#1e3554" stroke="${stroke}" stroke-width="${sw}"/>
-          <rect x="14" y="10" width="54" height="18" rx="4" fill="#0b1628"/>
+          <rect x="14" y="10" width="54" height="18" rx="4" fill="#0b1628" data-toggle style="cursor:pointer"/>
           <rect x="${c.props.closed ? 42 : 17}" y="12" width="23" height="14" rx="3" fill="${c.props.closed ? "#22c55e" : "#ef4444"}"
-                onclick="event.stopPropagation();toggleSwitch('${c.id}')" style="cursor:pointer"/>
+                data-toggle style="cursor:pointer"/>
           <text x="41" y="40" text-anchor="middle" font-size="9" font-weight="800" fill="#f8fafc"
-                onclick="event.stopPropagation();toggleSwitch('${c.id}')" style="cursor:pointer">${swName ? `${swName} = ${c.props.closed ? 1 : 0} [Space]` : c.props.closed ? "ON [Space]" : "OFF [Space]"}</text>`;
+                data-toggle style="cursor:pointer">${swName ? `${swName} = ${c.props.closed ? 1 : 0} [Space]` : c.props.closed ? "ON [Space]" : "OFF [Space]"}</text>`;
   } else if (c.type === "npn") {
     g += `<line x1="4" y1="35" x2="34" y2="35" stroke="#94a3b8" stroke-width="3"/>
           <line x1="50" y1="24" x2="62" y2="6" stroke="#94a3b8" stroke-width="3"/>
@@ -272,8 +274,18 @@ function renderWorkbenchHtml(topic) {
             <span><kbd>Space</kbd> Toggle Switch</span>
           </div>
           </details>
-          ${showDiagram() ? "" : `<p class="board-hint">Swipe sideways to see the whole board. Tap a switch to flip it. <b id="ledReadout"></b></p>`}
-          <div class="board-scroll"><svg id="boardSvg" viewBox="0 0 ${BOARD_W} ${BOARD_H}"${showDiagram() ? ' style="display:none"' : ""}></svg></div>
+          ${showDiagram() ? "" : `<p class="board-hint">Tap a switch to flip it. <b id="ledReadout"></b></p>`}
+          <div class="board-view"${showDiagram() ? " hidden" : ""}>
+            <svg id="boardSvg" viewBox="0 0 ${BOARD_W} ${BOARD_H}"></svg>
+            <div class="board-bar">
+            <span class="board-tip">Drag an empty area to move. <span class="on-desk"><kbd>Ctrl</kbd> + scroll to zoom.</span><span class="on-phone">Pinch to zoom.</span></span>
+            <div class="board-zoom" role="group" aria-label="Board zoom">
+              <button type="button" onclick="zoomBoard(1/1.25)" aria-label="Zoom out" title="Zoom out (-)">−</button>
+              <button type="button" onclick="zoomBoard(1.25)" aria-label="Zoom in" title="Zoom in (+)">+</button>
+              <button type="button" class="fit" onclick="fitBoard()" title="Show the whole circuit (0)">Fit</button>
+            </div>
+            </div>
+          </div>
           <div id="schematicView" class="schematic-view"${showDiagram() ? "" : " hidden"}></div>
         </div>
  
@@ -370,6 +382,9 @@ function routeWires(comps, wires) {
     const b = compBox(c);
     return { id: c.id, x0: b.x0 - 3, y0: b.y0 - 3, x1: b.x1 + 3, y1: b.y1 + 3 };
   });
+  // wires stay inside the standard area while every part is in it, so ready-made circuits keep their shape
+  const inStd = boxes.every(b => b.x0 >= 0 && b.y0 >= 0 && b.x1 <= BOARD_W && b.y1 <= BOARD_H);
+  const lim = inStd ? { x0: 0, y0: 0, x1: BOARD_W, y1: BOARD_H } : WORLD;
   const placed = [];   // { a, b, ends } segments of wires already routed
   const result = [];
  
@@ -409,7 +424,7 @@ function routeWires(comps, wires) {
         }
       }
     }
-    path.forEach(p => { if (p[0] < 2 || p[0] > BOARD_W - 2 || p[1] < 2 || p[1] > BOARD_H - 2) c += ROUTE.OFF_BOARD; });
+    path.forEach(p => { if (p[0] < lim.x0 + 2 || p[0] > lim.x1 - 2 || p[1] < lim.y0 + 2 || p[1] > lim.y1 - 2) c += ROUTE.OFF_BOARD; });
     return c + (path.length - 2) * ROUTE.BEND;
   }
  
@@ -451,7 +466,8 @@ function routeWires(comps, wires) {
     // every simple path crosses, overlaps or hides under something: try detours with one more bend
     const clean = Math.abs(A.pos[0] - B.pos[0]) + Math.abs(A.pos[1] - B.pos[1]) + 2 * ROUTE.STUB + 4 * ROUTE.BEND;
     if (bestC > clean + ROUTE.CROSS / 2) {
-      const D = ROUTE.DETOUR_GRID, dx = [], dy = [];
+      const span = Math.max(Math.abs(s1[0] - s2[0]), Math.abs(s1[1] - s2[1]));
+      const D = Math.max(ROUTE.DETOUR_GRID, Math.ceil(span / 250) * 10), dx = [], dy = [];   // coarser steps for very long wires
       for (let x = lo(Math.min(s1[0], s2[0])) - 60; x <= Math.max(s1[0], s2[0]) + 60; x += D) dx.push(x);
       for (let y = lo(Math.min(s1[1], s2[1])) - 60; y <= Math.max(s1[1], s2[1]) + 60; y += D) dy.push(y);
       dx.forEach(x => dy.forEach(y => {
@@ -539,8 +555,8 @@ function renderBoard() {
       <circle cx="0" cy="0" r="1" fill="${dotCol}"/>
     </pattern>
   </defs>
-  <rect width="${BOARD_W}" height="${BOARD_H}" fill="${boardBg}"/>
-  <rect width="${BOARD_W}" height="${BOARD_H}" fill="url(#bgrid)"/>`;
+  <rect x="${WORLD.x0}" y="${WORLD.y0}" width="${WORLD.x1 - WORLD.x0}" height="${WORLD.y1 - WORLD.y0}" fill="${boardBg}"/>
+  <rect x="${WORLD.x0}" y="${WORLD.y0}" width="${WORLD.x1 - WORLD.x0}" height="${WORLD.y1 - WORLD.y0}" fill="url(#bgrid)" stroke="${gridCol}" stroke-width="3"/>`;
  
   const routed = routeWires(comps, wires);
   routed.forEach(r => {
@@ -574,6 +590,7 @@ function renderBoard() {
   });
  
   svg.innerHTML = out;
+  applyBoardView();
 }
  
 function escapeHtml(s) {

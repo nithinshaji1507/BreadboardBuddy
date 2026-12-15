@@ -21,6 +21,8 @@ Interactive electronics teaching website for first-year engineering students
 - static/circuit-data.js: COMP_DEFS (parts, pins) and PRESETS (ready-made circuits)
 - static/engine.js: MNA circuit solver (diodes/LEDs piecewise-linear, backward-Euler capacitors, NPN)
 - static/board.js: breadboard drawing, wire router, inspector, part rotation (c.rot = 0/90/180/270)
+  The board box is a window onto a 3 x 3 larger board (WORLD): pan, zoom and pinch live in app.js ("moving around the
+  board"); convert pointer positions with boardPoint(), never from BOARD_W / BOARD_H
 - static/schematic.js: textbook circuit diagrams + auto diagrams drawn from the user's board
 - static/scope.js: oscilloscope (auto time/div from frequency)
 - static/logic-lab.js: gate-level logic simulator, signal trace, algebra derivations with law chips

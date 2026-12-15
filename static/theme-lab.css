@@ -478,11 +478,23 @@ html.ultra .lp-sec > h2, html.ultra .lp-sub { text-shadow: 0 1px 10px #000, 0 0 
 .sc-raw-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 @media (min-width: 641px) { .sc-raw-scroll .ll-svg { min-width: 0; } }
 
-/* breadboard on phones: drawn at a readable size, swipe sideways to see the rest */
+/* the breadboard box is a window: drag to move, zoom with the buttons, Ctrl + scroll or a pinch (app.js) */
+.board-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border-top: 1px solid var(--line); }
+.board-view[hidden] { display: none; }
+svg#boardSvg { touch-action: none; max-width: none; }
+.board-zoom { display: flex; gap: 4px; flex: none; }
+.board-zoom button { min-width: 34px; height: 34px; min-height: 0; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--fg);
+  font: 600 16px/1 var(--font-ui); cursor: pointer; }
+.board-zoom button.fit { font-size: 12.5px; }
+.board-zoom button:hover { border-color: var(--accent); color: var(--accent); }
+.board-tip { color: var(--mut); font-size: 12px; }
+.board-tip .on-phone { display: none; }
 .board-hint { display: none; }
 @media (max-width: 640px) {
-  .board-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-  svg#boardSvg { width: 640px; max-width: none; height: auto; aspect-ratio: 680 / 465; }
+  svg#boardSvg { height: min(440px, 62vh); }
+  .board-tip .on-desk { display: none; }
+  .board-tip .on-phone { display: inline; }
+  .board-zoom button { min-width: 42px; height: 42px; }
   .board-hint { display: block; margin: 0; padding: 8px 12px; font-size: 12px; color: var(--mut); }
   .board-hint b { display: block; margin-top: 3px; white-space: pre; font-family: var(--font-mono, monospace); color: var(--accent); }
   .canvas-wrap .schematic-view { min-height: 0; padding: 10px 0; }

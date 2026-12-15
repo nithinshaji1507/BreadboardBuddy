@@ -82,9 +82,25 @@ function applyCursor(c) {
   c = currentCursor();
   const html = document.documentElement;
   ["iron", "wand", "default"].forEach(k => html.classList.toggle("cur-" + k, k === c));
+  if (!canCast()) html.classList.remove("lumos");                        // put the wand away and its light goes out
   document.querySelectorAll("[data-cursor-pick]").forEach(b => {
     b.classList.toggle("on", b.dataset.cursorPick === c); b.setAttribute("aria-checked", b.dataset.cursorPick === c);
   });
+}
+/* The soldering iron heats up while the left button is held: its tip turns red and glows, then cools down. */
+function initIronHeat() {
+  const glow = document.createElement("div"), html = document.documentElement, on = { passive: true, capture: true };
+  glow.className = "iron-glow"; glow.setAttribute("aria-hidden", "true");
+  document.body.appendChild(glow);
+  const place = e => { glow.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`; };
+  const cool = () => html.classList.remove("iron-hot");
+  window.addEventListener("pointerdown", e => {
+    if (e.pointerType !== "mouse" || e.button !== 0 || currentCursor() !== "iron") return;
+    if (e.target.closest && e.target.closest("input[type=text], input[type=number], input:not([type]), textarea")) return;   // text cursor there
+    place(e); html.classList.add("iron-hot");
+  }, on);
+  window.addEventListener("pointermove", e => { if (e.pointerType === "mouse") place(e); }, on);
+  ["pointerup", "pointercancel", "dragend", "blur"].forEach(t => window.addEventListener(t, cool, on));
 }
 function setBg(b) { localStorage.setItem("cc_bg", b === "print" ? "print" : "dots"); applyTheme(currentTheme()); }
 
@@ -181,37 +197,42 @@ const SECRET_SKETCH = `<svg class="secret-sketch" viewBox="0 0 220 140" style="l
 
 /* Colour spells: typed like "lumos". A beam of light leaves the wand tip, climbs to the top of the page, spreads
    along the top edge, and the accent colour slowly changes. "finite" brings the old accent back.
-   [accent, message]. Add a line to add a spell. */
+   They need the Elder Wand cursor (phones have no cursor, so there they always work).
+   [accent, message, style]. "strike" is a fast crackling bolt, straight along the wand; otherwise a smooth, bending
+   beam. Add a line to add a spell. */
 const SPELLS = {
-  vermillious: ["#FF2D2D", "Vermillious!"],
+  expelliarmus: ["#FF2D2D", "Expelliarmus!", "strike"],
+  vermillious: ["#FF2D2D", "Vermillious!", "strike"],
   verdimillious: ["#2BE36B", "Verdimillious!"],
   aguamenti: ["#38BDF8", "Aguamenti! Keep water away from the breadboard."],
   incendio: ["#FF7A1A", "Incendio! That resistor is getting warm."],
 };
 const BOLT = { charge: .22, hit: .8, release: 1.15, gone: 1.75, end: 2.9 };   // seconds after casting
+const STRIKE = { charge: .12, hit: .4, release: 1.05, gone: 1.4, end: 2.6 };
+const canCast = () => !matchMedia("(pointer: fine)").matches || currentCursor() === "wand";
 const spell = { active: null, before: null, x: null, y: null, mouse: false, bolt: null, canvas: null };
 function castSpell(word) {
-  const [hex, msg] = SPELLS[word];
+  const [hex, msg, style] = SPELLS[word], strike = style === "strike";
   if (!spell.active) spell.before = localStorage.getItem("cc_accent");   // "finite" goes back to this
   spell.active = word;
   localStorage.setItem("cc_accent", hex);                                // saved now, shown when the beam lands
   const land = () => { fadeAccent(2400); showToast(msg + " Type finite to undo."); };
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) { spell.bolt = null; land(); return; }
   const running = !!spell.bolt, o = boltOrigin();
-  spell.bolt = { hex, land, landed: false, t0: performance.now(), last: 0, ox: o.x, oy: o.y, embers: [],
-    tx: Math.max(innerWidth * .07, Math.min(innerWidth * .93, spell.mouse ? o.x - Math.max(160, o.y * .55) : innerWidth * .5)) };
+  spell.bolt = { hex, strike, T: strike ? STRIKE : BOLT, arcs: [], arcAt: -1, land, landed: false, t0: performance.now(), last: 0, ox: o.x, oy: o.y, embers: [],
+    tx: Math.max(innerWidth * .07, Math.min(innerWidth * .93, spell.mouse ? o.x - (strike ? o.y : Math.max(160, o.y * .55)) : innerWidth * (strike ? .62 : .5))) };
   if (!running) requestAnimationFrame(drawBolt);
 }
 // with a mouse the beam starts at the cursor's tip; by touch there is no wand, so it rises from the bottom of the screen
 function boltOrigin() { return spell.mouse && spell.x !== null ? { x: spell.x, y: spell.y } : { x: innerWidth / 2, y: innerHeight }; }
 function drawBolt(now) {
   const b = spell.bolt, W = innerWidth, H = innerHeight;
-  if (!b || now - b.t0 > BOLT.end * 1000) {
+  if (!b || now - b.t0 > b.T.end * 1000) {
     spell.bolt = null;
     if (spell.canvas) { spell.canvas.remove(); spell.canvas = null; }
     return;
   }
-  const k = Math.min(devicePixelRatio || 1, 2);
+  const T = b.T, k = Math.min(devicePixelRatio || 1, 2);
   let c = spell.canvas;
   if (!c) {
     c = spell.canvas = document.createElement("canvas");
@@ -226,6 +247,7 @@ function drawBolt(now) {
   const light = currentTheme() === "light";
   g.globalCompositeOperation = light ? "source-over" : "lighter";
   const rgb = hexRgb(b.hex).join(","), hot = hexRgb(mixHex(b.hex, "#FFFFFF", .86)).join(",");
+  const warm = hexRgb(mixHex(b.hex, "#FFE0B8", .5)).join(",");
   const span = (from, to) => Math.max(0, Math.min(1, (t - from) / (to - from)));
   const soft = u => u * u * (3 - 2 * u);
   const orb = (x, y, r, a) => {
@@ -236,15 +258,16 @@ function drawBolt(now) {
     g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2);
   };
 
-  if (t < BOLT.release) { const o = boltOrigin(); b.ox = o.x; b.oy = o.y; }   // the beam stays on the tip while it is held
+  if (t < T.release) { const o = boltOrigin(); b.ox = o.x; b.oy = o.y; }   // the beam stays on the tip while it is held
   const ox = b.ox, oy = b.oy, tx = b.tx;
   // leaves along the wand (up and to the left), then bends up to the top edge
-  const reach = oy * .5, cx = spell.mouse ? ox - Math.min(reach, Math.max(0, ox - 10)) * .9 : ox + W * .12, cy = oy - reach * .9;
-  const head = soft(span(BOLT.charge, BOLT.hit)), tail = soft(span(BOLT.release, BOLT.gone));
+  const reach = oy * .5, cx = b.strike ? (ox + tx) / 2 : spell.mouse ? ox - Math.min(reach, Math.max(0, ox - 10)) * .9 : ox + W * .12, cy = b.strike ? oy / 2 : oy - reach * .9;
+  const head = soft(span(T.charge, T.hit)), tail = soft(span(T.release, T.gone));
   const at = (u, strand) => {
     const v = 1 - u, env = Math.sin(Math.PI * Math.min(1, u * 1.02)) ** .7;
     const dx = 2 * v * (cx - ox) + 2 * u * (tx - cx), dy = 2 * v * (cy - oy) + 2 * u * (0 - cy), d = Math.hypot(dx, dy) || 1;
-    let off = Math.sin(u * 9 - t * 11) * 5 + Math.sin(u * 21 - t * 19 + 1) * 2.4;
+    let off = b.strike ? Math.sin(u * 31 - t * 47) * 2.2 + Math.sin(u * 73 - t * 83 + 1) * 1.3
+      : Math.sin(u * 9 - t * 11) * 5 + Math.sin(u * 21 - t * 19 + 1) * 2.4;
     if (strand) off += Math.sin(u * 17 - t * 14 + strand * Math.PI) * 11;
     off *= env || 0;
     return [v * v * ox + 2 * v * u * cx + u * u * tx - dy / d * off, v * v * oy + 2 * v * u * cy + dx / d * off, -dy / d, dx / d];
@@ -263,22 +286,50 @@ function drawBolt(now) {
     const line = strand => Array.from({ length: 71 }, (_, i) => at(tail + (head - tail) * i / 70, strand));
     const core = line(0), pulse = .92 + .08 * Math.sin(t * 38), fade = 1 - tail * .6;
     for (let i = 9; i >= 1; i--) ribbon(core, 5 + i * i * .75, `rgba(${rgb},${(light ? .05 : .042) * fade})`);
-    [1, 2].forEach(n => ribbon(line(n), 1.5, `rgba(${rgb},${.6 * fade})`));
+    if (b.strike) {
+      // electricity around the beam: new jagged arcs about 20 times a second, some forking away from it
+      if (t - b.arcAt > .05) {
+        b.arcAt = t;
+        const R = () => Math.random() * 2 - 1;
+        b.arcs = Array.from({ length: 3 }, () => ({ w: .8 + Math.random() * .8, off: Array.from({ length: 36 }, () => R() * (6 + Math.random() * 13)) }))
+          .concat(Array.from({ length: 5 }, () => ({ w: .9, from: Math.random(), side: Math.random() < .5 ? -1 : 1, len: 35 + Math.random() * 75, off: Array.from({ length: 7 }, () => R() * 8) })));
+      }
+      for (const arc of b.arcs) {
+        g.beginPath();
+        arc.off.forEach((o, i) => {
+          const q = i / (arc.off.length - 1);
+          let x, y;
+          if (arc.from === undefined) {                                     // runs along the beam
+            const [px, py, nx, ny] = core[Math.round(q * 70)], e = Math.min(1, Math.min(q, 1 - q) * 8);
+            x = px + nx * o * e; y = py + ny * o * e;
+          } else {                                                          // forks off, leaning forward
+            const [px, py, nx, ny] = core[Math.round(arc.from * 70)], f = q * arc.len, e = q * (1 - q) * 4;
+            x = px + (ny * .8 + nx * arc.side * .6) * f + nx * o * e; y = py + (-nx * .8 + ny * arc.side * .6) * f + ny * o * e;
+          }
+          i ? g.lineTo(x, y) : g.moveTo(x, y);
+        });
+        g.lineJoin = "round";
+        g.strokeStyle = `rgba(${rgb},${.2 * fade})`; g.lineWidth = arc.w * 5; g.stroke();
+        g.strokeStyle = `rgba(${light ? rgb : warm},${.85 * fade})`; g.lineWidth = arc.w; g.stroke();
+      }
+      // pulses of power running up the beam
+      if (b.landed) [0, .5].forEach(n => { const [px, py] = core[Math.round(((t * 2.6 + n) % 1) * 70)]; orb(px, py, 38, .5 * fade); });
+    } else [1, 2].forEach(n => ribbon(line(n), 1.5, `rgba(${rgb},${.6 * fade})`));
     ribbon(core, (light ? 9 : 5.5) * pulse, `rgba(${rgb},${.85 * fade})`);
     ribbon(core, 2.4 * pulse, `rgba(${hot},${fade})`);
     const [hx, hy] = core[70];
     if (!b.landed) orb(hx, hy, 70, .95);
-    if (t < BOLT.hit + .2 && Math.random() < .7) {
+    if (t < T.hit + .2 && Math.random() < .7) {
       b.embers.push({ x: hx, y: hy, vx: (Math.random() - .5) * 60, vy: 10 + Math.random() * 50, age: 0, life: .5 + Math.random() * .7, r: .6 + Math.random() * .8 });
     }
   }
   // light gathers at the tip first and dies away when the beam lets go
-  orb(ox, oy, 20 + 34 * soft(span(0, BOLT.charge)), .9 * soft(span(0, BOLT.charge)) * (1 - span(BOLT.release, BOLT.release + .3)));
+  orb(ox, oy, 20 + 34 * soft(span(0, T.charge)), .9 * soft(span(0, T.charge)) * (1 - span(T.release, T.release + .3)));
 
-  if (t >= BOLT.hit && !b.landed) { b.landed = true; b.land(); }
+  if (t >= T.hit && !b.landed) { b.landed = true; b.land(); }
   if (b.landed) {
     // the light runs out along the top edge in both directions
-    const a = 1 - soft(span(BOLT.hit + .5, BOLT.end)), r = 60 + (Math.max(tx, W - tx) + 200) * (1 - (1 - span(BOLT.hit, BOLT.end - .5)) ** 3);
+    const a = 1 - soft(span(T.hit + .5, T.end)), r = 60 + (Math.max(tx, W - tx) + 200) * (1 - (1 - span(T.hit, T.end - .5)) ** 3);
     const wash = g.createLinearGradient(tx - r, 0, tx + r, 0);
     [[0, 0], [.18, .55], [.5, 1], [.82, .55], [1, 0]].forEach(([q, v]) => wash.addColorStop(q, `rgba(${rgb},${v * a})`));
     g.fillStyle = wash; g.fillRect(tx - r, 0, r * 2, 2.5);
@@ -286,7 +337,7 @@ function drawBolt(now) {
     const q = g.createRadialGradient(0, 0, 0, 0, 0, r);
     q.addColorStop(0, `rgba(${rgb},${.34 * a})`); q.addColorStop(.5, `rgba(${rgb},${.1 * a})`); q.addColorStop(1, `rgba(${rgb},0)`);
     g.fillStyle = q; g.fillRect(-r, 0, r * 2, r); g.restore();
-    orb(tx, 0, 120, .9 * (1 - soft(span(BOLT.hit, BOLT.gone))));
+    orb(tx, 0, 120, .9 * (1 - soft(span(T.hit, T.gone))));
   }
   b.embers = b.embers.filter(e => (e.age += dt) < e.life);
   for (const e of b.embers) {
@@ -336,7 +387,8 @@ function initLumos() {
   const cast = text => {
     const word = Object.keys(SPELLS).find(w => text.endsWith(w));
     const lit = html.classList.contains("lumos");
-    if (word) castSpell(word);
+    if ((word || (text.endsWith("lumos") && !lit)) && !canCast()) showToast("Only the Elder Wand can do that. Pick it in Settings.");
+    else if (word) castSpell(word);
     else if (text.endsWith("lumos") && !lit) {
       reveal();
       if (spell.x !== null) shine();
@@ -354,7 +406,7 @@ function initLumos() {
   };
   const putOut = () => html.classList.remove("lumos");
   window.castWord = cast;
-  ["pointermove", "pointerover", "pointerdown"].forEach(t => window.addEventListener(t, track, { passive: true }));
+  ["pointermove", "pointerover", "pointerdown"].forEach(t => window.addEventListener(t, track, { passive: true, capture: true }));
 }
 
 function toggleTheme() { applyTheme(currentTheme() === "light" ? "dark" : "light"); }
@@ -1727,6 +1779,7 @@ async function init() {
   initTheme();
   initSettings();
   initLumos();
+  initIronHeat();
   initSignin();
   bindEvents();
   setupGlobalShortcuts();

@@ -364,10 +364,14 @@ html.ultra .msg.bot, html.ultra .msg.ai, html.ultra .chip, html.ultra .btn:not(.
 
 /* easter egg: "lumos" wand light that follows the pointer */
 .lumos-light { position: fixed; inset: 0; z-index: 90; pointer-events: none; opacity: 0; transition: opacity .6s;
-  background: radial-gradient(circle 200px at var(--mx) var(--my), rgba(255,248,225,.38), rgba(255,236,190,.14) 35%, rgba(255,230,170,.04) 60%, transparent 75%); }
+  background: radial-gradient(circle 16px at var(--mx) var(--my), rgba(255,253,244,.95), rgba(255,240,200,.5) 40%, transparent),   /* the lit wand tip */
+    radial-gradient(circle 200px at var(--mx) var(--my), rgba(255,248,225,.38), rgba(255,236,190,.14) 35%, rgba(255,230,170,.04) 60%, transparent 75%); }
 html.lumos .lumos-light { opacity: 1; }
 html[data-theme="light"] .lumos-light { background: radial-gradient(circle 190px at var(--mx) var(--my), rgba(255,214,120,.22), transparent 72%); mix-blend-mode: multiply; }
 @media (prefers-reduced-motion: reduce) { .lumos-light { transition: none; } }
+
+/* easter egg: sparks thrown by the colour spells (vermillious and friends) */
+.spell-sparks { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 110; pointer-events: none; }
 
 /* hidden "invisible ink" notes: only visible inside the lumos light (masked to the pointer) */
 html { --mx: 50vw; --my: 40vh; }

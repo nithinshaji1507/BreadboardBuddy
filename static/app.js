@@ -179,6 +179,69 @@ const SECRET_SKETCH = `<svg class="secret-sketch" viewBox="0 0 220 140" style="l
   <text x="108" y="14">R = 220 Ω</text><text x="4" y="58">9 V</text><text x="150" y="128">LED glows</text>
 </svg>`;
 
+/* Colour spells: typed like "lumos", they shoot sparks out of the wand tip and change the accent colour.
+   Until the page is reloaded, "finite" is cast or another accent is picked, clicks keep throwing a few sparks.
+   [accent, spark colours, message]. Add a line to add a spell. */
+const SPELLS = {
+  vermillious: ["#FF2D2D", ["#FF2D2D", "#FF5A3C", "#FF8A5C", "#FFE3D6"], "Vermillious! Red sparks."],
+  verdimillious: ["#2BE36B", ["#2BE36B", "#12B886", "#9BF6B5", "#EFFFF3"], "Verdimillious! Green sparks."],
+  aguamenti: ["#38BDF8", ["#38BDF8", "#0EA5E9", "#A5E3FF", "#F0FAFF"], "Aguamenti! Keep water away from the breadboard."],
+  incendio: ["#FF7A1A", ["#FF7A1A", "#FF4D00", "#FFC24B", "#FFF1CF"], "Incendio! That resistor is getting warm."],
+};
+const spell = { active: null, before: null, x: null, y: null, mouse: false, parts: [], raf: 0, last: 0, canvas: null };
+function castSpell(word) {
+  const s = SPELLS[word];
+  if (!spell.active) spell.before = localStorage.getItem("cc_accent");   // "finite" goes back to this
+  setAccent(s[0]);
+  spell.active = word;
+  throwSparks(spell.x ?? innerWidth / 2, spell.y ?? innerHeight * .4, innerWidth < 640 ? 90 : 150, 1);
+  showToast(s[2] + " Type finite to undo.");
+}
+/* Sparks on a canvas that only exists while they are in the air. With a mouse they stream out of the cursor's tip
+   (the pointer position) the way the wand points, up and to the left; by touch there is no wand, so they burst. */
+function throwSparks(x, y, n, power) {
+  if (!spell.active || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const cols = SPELLS[spell.active][1];
+  const jet = spell.mouse;
+  for (let i = 0; i < n; i++) {
+    const a = jet ? -Math.PI * .75 + (Math.random() + Math.random() - 1) * .6 : Math.random() * Math.PI * 2;
+    const v = (jet ? 180 + Math.random() * 820 : 80 + Math.random() ** 2 * 620) * power;
+    spell.parts.push({ x, y, jet, vx: Math.cos(a) * v, vy: Math.sin(a) * v - (jet ? 0 : 140 * power),
+      age: jet ? -Math.random() * .45 * power : 0,                        // a stream, not one puff
+      life: (.5 + Math.random() * 1.1) * (power < 1 ? .6 : 1), w: 1 + Math.random() * 1.6, c: cols[i % cols.length] });
+  }
+  if (!spell.canvas) {
+    const c = spell.canvas = document.createElement("canvas"), k = Math.min(devicePixelRatio || 1, 2);
+    c.className = "spell-sparks"; c.setAttribute("aria-hidden", "true");
+    c.width = innerWidth * k; c.height = innerHeight * k;
+    c.getContext("2d").scale(k, k);
+    document.body.appendChild(c);
+  }
+  if (!spell.raf) { spell.last = performance.now(); spell.raf = requestAnimationFrame(drawSparks); }
+}
+function drawSparks(now) {
+  const dt = Math.min(.04, Math.max(0, (now - spell.last) / 1000)), g = spell.canvas.getContext("2d");
+  spell.last = now;
+  g.clearRect(0, 0, innerWidth, innerHeight);
+  g.lineCap = "round";
+  spell.parts = spell.parts.filter(p => (p.age += dt) < p.life);
+  for (const p of spell.parts) {
+    if (p.age < 0) continue;                                              // not out of the wand yet
+    if (p.jet) { p.jet = false; p.x = spell.x; p.y = spell.y; }           // leaves from wherever the tip is now
+    const drag = Math.exp(-2.2 * dt);
+    p.vx *= drag; p.vy = p.vy * drag + 520 * dt;
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    const left = 1 - p.age / p.life;
+    const glow = Math.sqrt(left) * (.7 + Math.random() * .3);             // flicker
+    g.strokeStyle = p.c;
+    g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x - p.vx * .04, p.y - p.vy * .04);
+    g.globalAlpha = glow * .14; g.lineWidth = p.w * 3.6; g.stroke();        // soft halo, then the bright core
+    g.globalAlpha = glow; g.lineWidth = p.w * (.8 + left * .6); g.stroke();
+  }
+  if (spell.parts.length) spell.raf = requestAnimationFrame(drawSparks);
+  else { spell.raf = 0; spell.canvas.remove(); spell.canvas = null; }
+}
+
 function initLumos() {
   let typed = "";
   const light = document.createElement("div");
@@ -190,7 +253,12 @@ function initLumos() {
   secret.setAttribute("aria-hidden", "true");
   document.body.prepend(secret);
   const html = document.documentElement;
-  const move = e => { html.style.setProperty("--mx", e.clientX + "px"); html.style.setProperty("--my", e.clientY + "px"); };
+  const shine = () => { html.style.setProperty("--mx", spell.x + "px"); html.style.setProperty("--my", spell.y + "px"); };
+  // always know where the wand tip is, so a spell starts there even if the mouse hasn't moved since
+  const track = e => {
+    spell.x = e.clientX; spell.y = e.clientY; spell.mouse = e.pointerType === "mouse";
+    if (html.classList.contains("lumos")) shine();
+  };
   const reveal = () => {
     if (!secret.innerHTML) {
       // handwriting font, loaded only the first time someone finds the easter egg
@@ -206,18 +274,33 @@ function initLumos() {
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || e.ctrlKey || e.metaKey || e.altKey) return;
     if (state.mode === "lab" && state.subtab === "builder" && state.labView === "board") return;
     if (!/^[a-z]$/i.test(e.key)) return;
-    typed = (typed + e.key.toLowerCase()).slice(-5);
-    if (typed.endsWith("lumos") && !html.classList.contains("lumos")) {
-      reveal();
-      html.classList.add("lumos");
-      window.addEventListener("pointermove", move);
-      showToast(currentTheme() === "light" ? "Lumos! (It was already quite bright in here.) Type nox to put it out." : "Lumos! Type nox to put it out.");
-    } else if (typed.endsWith("nox") && html.classList.contains("lumos")) {
-      html.classList.remove("lumos");
-      window.removeEventListener("pointermove", move);
-      showToast("Nox.");
-    }
+    typed = (typed + e.key.toLowerCase()).slice(-14);
+    if (cast(typed)) typed = "";
   });
+  // runs the spell that the text ends with; also used by the colour box in settings, so phones can cast too
+  const cast = text => {
+    const word = Object.keys(SPELLS).find(w => text.endsWith(w));
+    const lit = html.classList.contains("lumos");
+    if (word) castSpell(word);
+    else if (text.endsWith("lumos") && !lit) {
+      reveal();
+      if (spell.x !== null) shine();
+      html.classList.add("lumos");
+      showToast(currentTheme() === "light" ? "Lumos! (It was already quite bright in here.) Type nox to put it out." : "Lumos! Type nox to put it out.");
+    } else if (text.endsWith("finite") && (spell.active || lit)) {
+      if (spell.active) setAccent(spell.before);
+      if (lit) putOut();
+      showToast("Finite! Everything is back to normal.");
+    } else if (text.endsWith("nox") && lit) {
+      putOut();
+      showToast("Nox.");
+    } else return false;
+    return true;
+  };
+  const putOut = () => html.classList.remove("lumos");
+  window.castWord = cast;
+  ["pointermove", "pointerover", "pointerdown"].forEach(t => window.addEventListener(t, track, { passive: true }));
+  window.addEventListener("pointerdown", e => { if (spell.active) throwSparks(e.clientX, e.clientY, 12, .45); }, { passive: true });
 }
 
 function toggleTheme() { applyTheme(currentTheme() === "light" ? "dark" : "light"); }
@@ -267,6 +350,7 @@ function applyAccent() {
   renderSettings();
 }
 function setAccent(hex) {
+  spell.active = null;                             // picking a colour ends a colour spell
   if (hex) localStorage.setItem("cc_accent", hex); else localStorage.removeItem("cc_accent");
   applyAccent();
 }
@@ -415,6 +499,10 @@ function initSettings() {
   $("setHex").oninput = () => { const h = normHex($("setHex").value); if (h) $("setHexPrev").style.background = h; };
   $("setHexForm").onsubmit = e => {
     e.preventDefault();
+    const word = $("setHex").value.trim().toLowerCase();
+    if (/^[a-z]+$/.test(word) && castWord(word)) {
+      $("setHex").value = ""; $("setErr").textContent = ""; $("setHex").blur(); toggleSettings(false); return;
+    }
     const h = normHex($("setHex").value);
     if (!h) { $("setErr").textContent = "Enter a hex colour like #22D3EE or #2DE."; return; }
     $("setErr").textContent = ""; setAccent(h);

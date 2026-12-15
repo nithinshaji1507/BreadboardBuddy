@@ -69,6 +69,8 @@ Interactive electronics teaching website for first-year engineering students
   and cursor ("cc_cursor": iron / wand / default). Settings live in the gear dialog (app.js applyTheme /
   applyAccent); custom accents are pushed lighter/darker until they reach 4.5:1 on the page background.
   Ultra dark keeps data-theme="dark" and adds class "ultra" on <html> (black modules, dot grid, neon edges).
+  Easter eggs (app.js SPELLS / initLumos): type lumos, nox, vermillious, verdimillious, aguamenti, incendio or finite
+  anywhere outside a text box and the breadboard; on phones, enter the word in the "Custom hex" box in settings.
   The AI tutor and quiz generator send the question and page context to the AI provider but store nothing.
 - The AI tutor answers educational questions only (electronics first, any academic subject allowed).
   Off-topic, creative/role-play and "ignore your rules" requests get a short refusal that points back to

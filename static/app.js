@@ -102,6 +102,66 @@ function initIronHeat() {
   window.addEventListener("pointermove", e => { if (e.pointerType === "mouse") place(e); }, on);
   ["pointerup", "pointercancel", "dragend", "blur"].forEach(t => window.addEventListener(t, cool, on));
 }
+/* Lumos also brings out a glowing golden snitch. It darts about, hovers and dodges the mouse, and is blended so it
+   looks like it flies behind the text (see .snitch). It never blocks a click; click or tap right on it to catch it
+   and it flies off for a few seconds. Nox sends it away. */
+const SNITCH_WING = "M5 -3 C12 -13 24 -16 38 -13 C34 -11 32 -10 30 -9 C33 -9 34 -8.6 35 -8 C30 -6.6 27 -6 24 -5.6 C26 -5 27 -4.6 28 -4 C20 -1.6 12 -.6 5 0 Z";
+const snitch = { el: null, raf: 0, timer: 0, x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, hold: 0, dodge: 0, last: 0, leaving: false };
+const lumosLit = () => document.documentElement.classList.contains("lumos");
+const between = (a, b) => a + Math.random() * (b - a);
+function endSnitch() { cancelAnimationFrame(snitch.raf); snitch.raf = 0; if (snitch.el) { snitch.el.remove(); snitch.el = null; } }
+function startSnitch() {
+  clearTimeout(snitch.timer);
+  if (snitch.raf || !lumosLit() || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const el = snitch.el = document.createElement("div");
+  el.className = "snitch"; el.setAttribute("aria-hidden", "true");
+  el.innerHTML = `<svg viewBox="-40 -20 80 40"><defs><radialGradient id="snitchGold" cx=".36" cy=".3" r=".8">
+      <stop offset="0" stop-color="#FFF6CF"/><stop offset=".35" stop-color="#F2C14A"/><stop offset="1" stop-color="#8A5A0C"/></radialGradient></defs>
+    ${[1, -1].map(m => `<g transform="scale(${m} 1)"><g class="snitch-wing"><path d="${SNITCH_WING}"/><path class="vein" d="M6 -2 C14 -9 24 -12 35 -12.6 M7 -1.6 C15 -6 23 -8 31 -8.2"/></g></g>`).join("")}
+    <circle r="6.4" fill="url(#snitchGold)" stroke="#6E470A" stroke-width=".6"/>
+    <path d="M-6.2 .6 C-3 2.6 3 2.6 6.2 .6 M-3.4 -5.2 C-1.4 -3 -1.4 -1 -3.6 1.6 M3.4 -5.2 C1.4 -3 1.4 -1 3.6 1.6" fill="none" stroke="#7A4F0B" stroke-width=".7" stroke-linecap="round"/></svg>`;
+  document.body.appendChild(el);
+  const side = Math.random() < .5 ? -60 : innerWidth + 60;
+  Object.assign(snitch, { x: side, y: between(.15, .7) * innerHeight, vx: 0, vy: 0, hold: 0, dodge: 0, leaving: false, last: performance.now() });
+  aimSnitch();
+  snitch.raf = requestAnimationFrame(flySnitch);
+}
+/* pick the next spot: usually a short hop, sometimes a long dash; never right next to where it is now */
+function aimSnitch(fromX, fromY) {
+  const W = innerWidth, H = innerHeight, m = Math.min(50, W * .12);
+  const a = fromX === undefined ? Math.random() * Math.PI * 2 : Math.atan2(snitch.y - fromY, snitch.x - fromX) + between(-.7, .7);
+  const d = Math.min(W, 900) * (Math.random() < .3 ? between(.5, .9) : between(.15, .4));
+  const fold = (v, lo, hi) => Math.max(lo, Math.min(hi, v < lo ? 2 * lo - v : v > hi ? 2 * hi - v : v));   // bounce off the edges
+  snitch.tx = fold(snitch.x + Math.cos(a) * d, m, W - m);
+  snitch.ty = fold(snitch.y + Math.sin(a) * d * .7, 70, H - 60);
+  snitch.hold = 0;
+}
+function leaveSnitch() { snitch.leaving = true; snitch.tx = snitch.x < innerWidth / 2 ? -160 : innerWidth + 160; snitch.ty = snitch.y - between(40, 200); }
+function flySnitch(now) {
+  const s = snitch, dt = Math.min(.033, Math.max(0, (now - s.last) / 1000)), t = now / 1000;
+  s.last = now;
+  if (!s.leaving && !lumosLit()) leaveSnitch();
+  const dx = s.tx - s.x, dy = s.ty - s.y;
+  if (!s.leaving) {
+    if (Math.hypot(dx, dy) < 14) { if (!s.hold) s.hold = now + between(250, 1900); else if (now > s.hold) aimSnitch(); }
+    // it notices the mouse, but not instantly, so a quick hand can catch it
+    if (spell.mouse && now > s.dodge && Math.hypot(spell.x - s.x, spell.y - s.y) < 75) { s.dodge = now + 1100; aimSnitch(spell.x, spell.y); }
+  }
+  s.vx += (dx * 16 - s.vx * 6.4) * dt; s.vy += (dy * 16 - s.vy * 6.4) * dt;
+  s.x += s.vx * dt; s.y += s.vy * dt;
+  if (s.leaving && (s.x < -50 || s.x > innerWidth + 50)) { endSnitch(); if (lumosLit()) s.timer = setTimeout(startSnitch, 4000); return; }
+  const bob = Math.sin(t * 5.2) * 3 + Math.sin(t * 8.7) * 1.6, tilt = Math.max(-28, Math.min(28, s.vx * .04));
+  s.el.style.transform = `translate(${s.x.toFixed(1)}px, ${(s.y + bob).toFixed(1)}px) rotate(${tilt.toFixed(1)}deg)`;
+  s.raf = requestAnimationFrame(flySnitch);
+}
+function initSnitch() {
+  window.addEventListener("pointerdown", e => {
+    if (!snitch.raf || snitch.leaving || Math.hypot(e.clientX - snitch.x, e.clientY - snitch.y) > (e.pointerType === "mouse" ? 18 : 30)) return;
+    snitch.el.classList.add("caught");
+    showToast("You caught the snitch! 150 points.");
+    leaveSnitch();
+  }, { passive: true, capture: true });
+}
 function setBg(b) { localStorage.setItem("cc_bg", b === "print" ? "print" : "dots"); applyTheme(currentTheme()); }
 
 function applyTheme(t) {
@@ -393,6 +453,7 @@ function initLumos() {
       reveal();
       if (spell.x !== null) shine();
       html.classList.add("lumos");
+      startSnitch();
       showToast(currentTheme() === "light" ? "Lumos! (It was already quite bright in here.) Type nox to put it out." : "Lumos! Type nox to put it out.");
     } else if (text.endsWith("finite") && (spell.active || lit)) {
       if (spell.active) setAccent(spell.before, 1200);
@@ -1780,6 +1841,7 @@ async function init() {
   initSettings();
   initLumos();
   initIronHeat();
+  initSnitch();
   initSignin();
   bindEvents();
   setupGlobalShortcuts();

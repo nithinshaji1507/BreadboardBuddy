@@ -71,6 +71,7 @@ Interactive electronics teaching website for first-year engineering students
   Ultra dark keeps data-theme="dark" and adds class "ultra" on <html> (black modules, dot grid, neon edges).
   Easter eggs (app.js SPELLS / initLumos): type lumos, nox, expelliarmus (or vermillious), verdimillious, aguamenti, incendio or finite
   anywhere outside a text box and the breadboard; on phones, enter the word in the "Custom hex" box in settings.
+  Lumos also releases a glowing golden snitch behind the text (startSnitch); nox sends it away.
   Spells need the Elder Wand cursor. With the soldering iron, holding the left button makes the tip glow red (initIronHeat).
   The AI tutor and quiz generator send the question and page context to the AI provider but store nothing.
 - The AI tutor answers educational questions only (electronics first, any academic subject allowed).

@@ -399,6 +399,8 @@ html[data-theme="light"] .snitch-wing { fill: #E3DBC2; fill-opacity: .95; stroke
 @keyframes snitch-caught { 40% { transform: scale(1.5); } }
 @media (max-width: 640px) { .snitch { left: -32px; top: -16px; width: 64px; height: 32px; } }
 
+html.shaking { overflow-x: hidden; }
+
 /* easter egg: the beam of light cast by the colour spells (vermillious and friends) */
 .spell-beam { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 110; pointer-events: none; }
 

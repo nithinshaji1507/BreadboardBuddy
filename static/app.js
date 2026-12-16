@@ -249,7 +249,7 @@ const SECRET_NOTES = [
   [60, 24, 4, 19, "Q = (1/R)·√(L/C)"],
   [24, 30, -7, 19, "Made by Nithin, Sandeep & Mythrayan"],
   [88, 60, -9, 19, "Type nox to hide these again"],
-  [30, 78, 4, 21, "Other words work too: expelliarmus, aguamenti, incendio…"],
+  [30, 78, 4, 21, "Other words work too: expelliarmus, aguamenti, incendio… and one unforgivable one."],
 ];
 // a little hand-drawn circuit: battery, resistor and LED in a loop
 const SECRET_SKETCH = `<svg class="secret-sketch" viewBox="0 0 220 140" style="left:46%;top:36%;transform:rotate(-4deg)">
@@ -263,30 +263,45 @@ const SECRET_SKETCH = `<svg class="secret-sketch" viewBox="0 0 220 140" style="l
 /* Colour spells: typed like "lumos". A beam of light leaves the wand tip, climbs to the top of the page, spreads
    along the top edge, and the accent colour slowly changes. "finite" brings the old accent back.
    They need the Elder Wand cursor (phones have no cursor, so there they always work).
-   [accent, message, style]. "strike" is a fast crackling bolt, straight along the wand; otherwise a smooth, bending
+   [accent, message, style]. "strike" is a fast crackling bolt, straight along the wand; "curse"
+   is a thicker, wilder strike that also flashes and shakes the page a little; otherwise a smooth, bending
    beam. Add a line to add a spell. */
 const SPELLS = {
   expelliarmus: ["#FF2D2D", "Expelliarmus!", "strike"],
   vermillious: ["#FF2D2D", "Vermillious!", "strike"],
-  verdimillious: ["#2BE36B", "Verdimillious!"],
+  avadakedavra: ["#22E052", "Avada Kedavra!", "curse"],
   aguamenti: ["#38BDF8", "Aguamenti! Keep water away from the breadboard."],
   incendio: ["#FF7A1A", "Incendio! That resistor is getting warm."],
 };
 const BOLT = { charge: .22, hit: .8, release: 1.15, gone: 1.75, end: 2.9 };   // seconds after casting
 const STRIKE = { charge: .12, hit: .4, release: 1.05, gone: 1.4, end: 2.6 };
+const CURSE = { charge: .3, hit: .5, release: 1.5, gone: 1.85, end: 3.1 };   // gathers longer, hits faster, holds longer
 const canCast = () => !matchMedia("(pointer: fine)").matches || currentCursor() === "wand";
 const spell = { active: null, before: null, x: null, y: null, mouse: false, bolt: null, canvas: null };
 function castSpell(word) {
-  const [hex, msg, style] = SPELLS[word], strike = style === "strike";
+  const [hex, msg, style] = SPELLS[word], fierce = style === "curse", strike = fierce || style === "strike";
   if (!spell.active) spell.before = localStorage.getItem("cc_accent");   // "finite" goes back to this
   spell.active = word;
   localStorage.setItem("cc_accent", hex);                                // saved now, shown when the beam lands
   const land = () => { fadeAccent(2400); showToast(msg + " Type finite to undo."); };
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) { spell.bolt = null; land(); return; }
   const running = !!spell.bolt, o = boltOrigin();
-  spell.bolt = { hex, strike, T: strike ? STRIKE : BOLT, arcs: [], arcAt: -1, land, landed: false, t0: performance.now(), last: 0, ox: o.x, oy: o.y, embers: [],
+  spell.bolt = { hex, strike, fierce, T: fierce ? CURSE : strike ? STRIKE : BOLT, arcs: [], arcAt: -1, land, landed: false, t0: performance.now(), last: 0, ox: o.x, oy: o.y, embers: [],
     tx: Math.max(innerWidth * .07, Math.min(innerWidth * .93, spell.mouse ? o.x - (strike ? o.y : Math.max(160, o.y * .55)) : innerWidth * (strike ? .62 : .5))) };
   if (!running) requestAnimationFrame(drawBolt);
+}
+/* a small, fading tremble of the page content; the beam and dialogs sit outside .shell and stay still */
+function shakePage() {
+  const el = document.querySelector(".shell");
+  if (!el.animate) return;
+  const n = 16, px = innerWidth < 640 ? 2.5 : 4;
+  const html = document.documentElement;
+  html.classList.add("shaking");                                         // no sideways scrollbar while it moves
+  const anim = el.animate(Array.from({ length: n + 1 }, (_, i) => {
+    const k = i === n ? 0 : px * (1 - i / n) ** 1.3, side = i % 2 ? 1 : -1;
+    return { transform: `translate(${(side * k).toFixed(2)}px, ${((Math.random() * 2 - 1) * k * .8).toFixed(2)}px)` };
+  }), { duration: 800, easing: "linear" });
+  anim.onfinish = anim.oncancel = () => html.classList.remove("shaking");
 }
 // with a mouse the beam starts at the cursor's tip; by touch there is no wand, so it rises from the bottom of the screen
 function boltOrigin() { return spell.mouse && spell.x !== null ? { x: spell.x, y: spell.y } : { x: innerWidth / 2, y: innerHeight }; }
@@ -331,7 +346,7 @@ function drawBolt(now) {
   const at = (u, strand) => {
     const v = 1 - u, env = Math.sin(Math.PI * Math.min(1, u * 1.02)) ** .7;
     const dx = 2 * v * (cx - ox) + 2 * u * (tx - cx), dy = 2 * v * (cy - oy) + 2 * u * (0 - cy), d = Math.hypot(dx, dy) || 1;
-    let off = b.strike ? Math.sin(u * 31 - t * 47) * 2.2 + Math.sin(u * 73 - t * 83 + 1) * 1.3
+    let off = b.strike ? (Math.sin(u * 31 - t * 47) * 2.2 + Math.sin(u * 73 - t * 83 + 1) * 1.3) * (b.fierce ? 2 : 1)
       : Math.sin(u * 9 - t * 11) * 5 + Math.sin(u * 21 - t * 19 + 1) * 2.4;
     if (strand) off += Math.sin(u * 17 - t * 14 + strand * Math.PI) * 11;
     off *= env || 0;
@@ -350,14 +365,15 @@ function drawBolt(now) {
   if (head > tail) {
     const line = strand => Array.from({ length: 71 }, (_, i) => at(tail + (head - tail) * i / 70, strand));
     const core = line(0), pulse = .92 + .08 * Math.sin(t * 38), fade = 1 - tail * .6;
-    for (let i = 9; i >= 1; i--) ribbon(core, 5 + i * i * .75, `rgba(${rgb},${(light ? .05 : .042) * fade})`);
+    const big = b.fierce ? 1.7 : 1;
+    for (let i = 9; i >= 1; i--) ribbon(core, (5 + i * i * .75) * big, `rgba(${rgb},${(light ? .05 : .042) * fade})`);
     if (b.strike) {
       // electricity around the beam: new jagged arcs about 20 times a second, some forking away from it
       if (t - b.arcAt > .05) {
         b.arcAt = t;
         const R = () => Math.random() * 2 - 1;
-        b.arcs = Array.from({ length: 3 }, () => ({ w: .8 + Math.random() * .8, off: Array.from({ length: 36 }, () => R() * (6 + Math.random() * 13)) }))
-          .concat(Array.from({ length: 5 }, () => ({ w: .9, from: Math.random(), side: Math.random() < .5 ? -1 : 1, len: 35 + Math.random() * 75, off: Array.from({ length: 7 }, () => R() * 8) })));
+        b.arcs = Array.from({ length: b.fierce ? 6 : 3 }, () => ({ w: (.8 + Math.random() * .8) * big, off: Array.from({ length: 36 }, () => R() * (6 + Math.random() * 13) * big) }))
+          .concat(Array.from({ length: b.fierce ? 12 : 5 }, () => ({ w: .9 * big, from: Math.random(), side: Math.random() < .5 ? -1 : 1, len: (35 + Math.random() * 75) * big, off: Array.from({ length: 7 }, () => R() * 8) })));
       }
       for (const arc of b.arcs) {
         g.beginPath();
@@ -378,20 +394,20 @@ function drawBolt(now) {
         g.strokeStyle = `rgba(${light ? rgb : warm},${.85 * fade})`; g.lineWidth = arc.w; g.stroke();
       }
       // pulses of power running up the beam
-      if (b.landed) [0, .5].forEach(n => { const [px, py] = core[Math.round(((t * 2.6 + n) % 1) * 70)]; orb(px, py, 38, .5 * fade); });
+      if (b.landed) [0, .5].forEach(n => { const [px, py] = core[Math.round(((t * 2.6 + n) % 1) * 70)]; orb(px, py, 38 * big, .5 * fade); });
     } else [1, 2].forEach(n => ribbon(line(n), 1.5, `rgba(${rgb},${.6 * fade})`));
-    ribbon(core, (light ? 9 : 5.5) * pulse, `rgba(${rgb},${.85 * fade})`);
-    ribbon(core, 2.4 * pulse, `rgba(${hot},${fade})`);
+    ribbon(core, (light ? 9 : 5.5) * pulse * big, `rgba(${rgb},${.85 * fade})`);
+    ribbon(core, 2.4 * pulse * big, `rgba(${hot},${fade})`);
     const [hx, hy] = core[70];
-    if (!b.landed) orb(hx, hy, 70, .95);
+    if (!b.landed) orb(hx, hy, 70 * big, .95);
     if (t < T.hit + .2 && Math.random() < .7) {
       b.embers.push({ x: hx, y: hy, vx: (Math.random() - .5) * 60, vy: 10 + Math.random() * 50, age: 0, life: .5 + Math.random() * .7, r: .6 + Math.random() * .8 });
     }
   }
   // light gathers at the tip first and dies away when the beam lets go
-  orb(ox, oy, 20 + 34 * soft(span(0, T.charge)), .9 * soft(span(0, T.charge)) * (1 - span(T.release, T.release + .3)));
+  orb(ox, oy, (20 + 34 * soft(span(0, T.charge))) * (b.fierce ? 1.6 : 1), .9 * soft(span(0, T.charge)) * (1 - span(T.release, T.release + .3)));
 
-  if (t >= T.hit && !b.landed) { b.landed = true; b.land(); }
+  if (t >= T.hit && !b.landed) { b.landed = true; b.land(); if (b.fierce) shakePage(); }
   if (b.landed) {
     // the light runs out along the top edge in both directions
     const a = 1 - soft(span(T.hit + .5, T.end)), r = 60 + (Math.max(tx, W - tx) + 200) * (1 - (1 - span(T.hit, T.end - .5)) ** 3);
@@ -402,7 +418,10 @@ function drawBolt(now) {
     const q = g.createRadialGradient(0, 0, 0, 0, 0, r);
     q.addColorStop(0, `rgba(${rgb},${.34 * a})`); q.addColorStop(.5, `rgba(${rgb},${.1 * a})`); q.addColorStop(1, `rgba(${rgb},0)`);
     g.fillStyle = q; g.fillRect(-r, 0, r * 2, r); g.restore();
-    orb(tx, 0, 120, .9 * (1 - soft(span(T.hit, T.gone))));
+    if (b.fierce) {                                                         // one soft wash of light over the page, then gone
+      g.fillStyle = `rgba(${rgb},${.16 * (1 - soft(span(T.hit, T.hit + .9)))})`; g.fillRect(0, 0, W, H);
+    }
+    orb(tx, 0, b.fierce ? 220 : 120, .9 * (1 - soft(span(T.hit, T.gone))));
   }
   b.embers = b.embers.filter(e => (e.age += dt) < e.life);
   for (const e of b.embers) {
@@ -690,7 +709,7 @@ function initSettings() {
   $("setHex").oninput = () => { const h = normHex($("setHex").value); if (h) $("setHexPrev").style.background = h; };
   $("setHexForm").onsubmit = e => {
     e.preventDefault();
-    const word = $("setHex").value.trim().toLowerCase();
+    const word = $("setHex").value.replace(/\s+/g, "").toLowerCase();
     if (/^[a-z]+$/.test(word) && castWord(word)) {
       $("setHex").value = ""; $("setErr").textContent = ""; $("setHex").blur(); toggleSettings(false); return;
     }

@@ -82,6 +82,10 @@ function applyCursor(c) {
   c = currentCursor();
   const html = document.documentElement;
   ["iron", "wand", "default"].forEach(k => html.classList.toggle("cur-" + k, k === c));
+  // a small nudge towards the spells, only for people who picked the wand
+  const hint = matchMedia("(pointer: fine)").matches ? "The wand is listening. Close this and try typing \u201clumos\u201d."
+    : "The wand is listening. Try \u201clumos\u201d in the Custom hex box below.";
+  $("wandHint").textContent = c === "wand" ? hint : "";
   if (!canCast()) html.classList.remove("lumos");                        // put the wand away and its light goes out
   document.querySelectorAll("[data-cursor-pick]").forEach(b => {
     b.classList.toggle("on", b.dataset.cursorPick === c); b.setAttribute("aria-checked", b.dataset.cursorPick === c);
@@ -245,6 +249,7 @@ const SECRET_NOTES = [
   [60, 24, 4, 19, "Q = (1/R)·√(L/C)"],
   [24, 30, -7, 19, "Made by Nithin, Sandeep & Mythrayan"],
   [88, 60, -9, 19, "Type nox to hide these again"],
+  [30, 78, 4, 21, "Other words work too: expelliarmus, aguamenti, incendio…"],
 ];
 // a little hand-drawn circuit: battery, resistor and LED in a loop
 const SECRET_SKETCH = `<svg class="secret-sketch" viewBox="0 0 220 140" style="left:46%;top:36%;transform:rotate(-4deg)">

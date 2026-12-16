@@ -378,6 +378,10 @@ html[data-theme="light"] .lumos-light { background: radial-gradient(circle 190px
   transition: opacity .6s ease-out; }
 html.cur-iron.iron-hot .iron-glow { opacity: 1; transition-duration: .08s; }
 
+/* hint under the cursor setting, shown while the Elder Wand is picked */
+.wand-hint { margin: 10px 0 0; font-size: 13px; font-style: italic; color: var(--accent); }
+.wand-hint:empty { display: none; }
+
 /* golden snitch, out only while lumos is lit; clicks always go through it. The blend mode keeps whichever is brighter
    (darker on the light theme), so text stays in front and the snitch looks like it is in the background. */
 .snitch { mix-blend-mode: lighten; position: fixed; left: -40px; top: -20px; width: 80px; height: 40px; z-index: 85; pointer-events: none; will-change: transform; }

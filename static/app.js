@@ -1563,8 +1563,8 @@ function renderHome() {
     ["board", "Circuit simulator", "Place parts on a breadboard and read live voltages and currents.", "startTrack('analog')"],
     ["scope", "Oscilloscope", "Input and output waveforms with real V/div and time/div settings.", "startTrack('analog')"],
     ["gate", "Logic circuit simulator", "Flip inputs and trace every gate's output, with the algebra beside it.", "startTrack('digital')"],
-    ["grid", "K-map lab", "Fill a 2, 3 or 4 variable map and get the simplest SOP or POS.", "openKmapTopic()"],
-    ["swap", "Boolean converter", "De Morgan steps, NAND-only and NOR-only forms, SOP to POS.", "openKmapTopic()"],
+    ["grid", "K-map lab", "Fill a 2, 3 or 4 variable map and get the simplest SOP or POS.", "openTool('kmap')"],
+    ["swap", "Boolean converter", "De Morgan steps, NAND-only and NOR-only forms, SOP to POS.", "openTool('boolsim')"],
     ["chat", "AI lab tutor", "Ask about the circuit on screen. It answers study questions only.", "toggleChat()"],
     ["bug", "DeadBread fault finding", "Broken circuits to debug. Opens a separate practice site.", null],
   ];
@@ -1628,9 +1628,14 @@ function renderHome() {
     </section>`;
 }
 
-function openKmapTopic() {
-  const t = state.topics.find(x => /k-?map/i.test(x.id + x.title)) || state.topics.find(x => x.track === "digital");
-  if (t) openTopic(t.id);
+/* Home page tool cards: open the first topic that has the tool, straight on that tool in the lab
+   ("kmap" = topics with kmaplab, "boolsim" = topics with the Boolean converter). */
+function openTool(view) {
+  const t = state.topics.find(x => view === "kmap" ? x.kmaplab : x[view]);
+  if (!t) return;
+  openTopic(t.id);
+  goStep("lab");
+  openSpecial(view);
 }
 
 function openTopic(id) {

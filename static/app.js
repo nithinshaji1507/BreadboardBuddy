@@ -251,6 +251,9 @@ const SECRET_NOTES = [
   [88, 60, -9, 19, "Type nox to hide these again"],
   [30, 78, 4, 21, "Other words work too: expelliarmus, aguamenti, incendio… and one unforgivable one."],
 ];
+// the makers' Instagram, with a hand-drawn camera glyph
+const SECRET_INSTA = `<span class="secret-insta" style="left:6%;top:88%;transform:rotate(-3deg);font-size:22px">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5"/><circle cx="12" cy="12" r="4.6"/><circle class="dot" cx="17.4" cy="6.6" r="1.1"/></svg>@imblindnotstupid</span>`;
 // a little hand-drawn circuit: battery, resistor and LED in a loop
 const SECRET_SKETCH = `<svg class="secret-sketch" viewBox="0 0 220 140" style="left:46%;top:36%;transform:rotate(-4deg)">
   <path d="M30 30 H95 l6-10 10 20 10-20 10 20 10-20 6 10 H190 V70 M190 104 V112 H30 V78 M30 62 V30"/>
@@ -557,7 +560,7 @@ function initLumos() {
       f.rel = "stylesheet"; f.href = "https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&display=swap";
       document.head.appendChild(f);
       secret.innerHTML = SECRET_NOTES.map(([x, y, r, s, t]) =>
-        `<span style="left:${x}%;top:${y}%;transform:rotate(${r}deg);font-size:${s}px">${escapeHtml(t)}</span>`).join("") + SECRET_SKETCH;
+        `<span style="left:${x}%;top:${y}%;transform:rotate(${r}deg);font-size:${s}px">${escapeHtml(t)}</span>`).join("") + SECRET_INSTA + SECRET_SKETCH;
     }
   };
   document.addEventListener("keydown", e => {
@@ -1560,9 +1563,9 @@ function renderHome() {
       <span class="n">${String(i + 1).padStart(2, "0")}</span><span class="t">${escapeHtml(t.title)}</span>${ICON.arrow}</button></li>`).join("");
   const n = { a: trackTopics("analog").length, d: trackTopics("digital").length };
   const tools = [
-    ["board", "Circuit simulator", "Place parts on a breadboard and read live voltages and currents.", "startTrack('analog')"],
-    ["scope", "Oscilloscope", "Input and output waveforms with real V/div and time/div settings.", "startTrack('analog')"],
-    ["gate", "Logic circuit simulator", "Flip inputs and trace every gate's output, with the algebra beside it.", "startTrack('digital')"],
+    ["board", "Circuit simulator", "Place parts on a breadboard and read live voltages and currents.", "openTool('board', 'ohms-law')"],
+    ["scope", "Oscilloscope", "Input and output waveforms with real V/div and time/div settings.", "openTool('board', 'clipper-circuits')"],
+    ["gate", "Logic circuit simulator", "Flip inputs and trace every gate's output, with the algebra beside it.", "openTool('logicsim')"],
     ["grid", "K-map lab", "Fill a 2, 3 or 4 variable map and get the simplest SOP or POS.", "openTool('kmap')"],
     ["swap", "Boolean converter", "De Morgan steps, NAND-only and NOR-only forms, SOP to POS.", "openTool('boolsim')"],
     ["chat", "AI lab tutor", "Ask about the circuit on screen. It answers study questions only.", "toggleChat()"],
@@ -1628,14 +1631,14 @@ function renderHome() {
     </section>`;
 }
 
-/* Home page tool cards: open the first topic that has the tool, straight on that tool in the lab
-   ("kmap" = topics with kmaplab, "boolsim" = topics with the Boolean converter). */
-function openTool(view) {
-  const t = state.topics.find(x => view === "kmap" ? x.kmaplab : x[view]);
+/* Home page tool cards: open a topic straight on that tool in the lab. view is a special view key ("logicsim",
+   "kmap", "boolsim": the first topic that has it) or "board" with a topic id (its ready-made circuit). */
+function openTool(view, id) {
+  const t = id ? state.topics.find(x => x.id === id) : state.topics.find(x => specialViews(x).some(v => v.key === view));
   if (!t) return;
   openTopic(t.id);
   goStep("lab");
-  openSpecial(view);
+  if (view === "board") switchBoardMode("reference"); else openSpecial(view);
 }
 
 function openTopic(id) {

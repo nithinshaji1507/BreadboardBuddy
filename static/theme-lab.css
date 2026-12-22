@@ -416,6 +416,9 @@ html[data-theme="light"] .secret-ink { color: #7A5326; }
 .secret-ink span { position: absolute; white-space: nowrap; font-weight: 700; letter-spacing: .01em; opacity: .9;
   text-shadow: 0 0 10px rgba(255,220,150,.35); }
 html[data-theme="light"] .secret-ink span { text-shadow: none; }
+.secret-insta { display: inline-flex; align-items: center; gap: 7px; }
+.secret-insta svg { width: 1.05em; height: 1.05em; fill: none; stroke: currentColor; stroke-width: 2; flex: none; }
+.secret-insta .dot { fill: currentColor; stroke: none; }
 .secret-sketch { position: absolute; width: 220px; height: auto; fill: none; stroke: currentColor; stroke-width: 2.2;
   stroke-linecap: round; stroke-linejoin: round; opacity: .85; }
 .secret-sketch text { fill: currentColor; stroke: none; font: 700 16px "Caveat", cursive; }

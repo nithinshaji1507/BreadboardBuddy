@@ -264,29 +264,44 @@ const SECRET_SKETCH = `<svg class="secret-sketch" viewBox="0 0 220 140" style="l
    along the top edge, and the accent colour slowly changes. "finite" brings the old accent back.
    They need the Elder Wand cursor (phones have no cursor, so there they always work).
    [accent, message, style]. "strike" is a fast crackling bolt, straight along the wand; "curse"
-   is a thicker, wilder strike that also flashes and shakes the page a little; otherwise a smooth, bending
-   beam. Add a line to add a spell. */
+   is a thicker, wilder strike that also flashes and shakes the page a little; "fire" is a stream of flames that
+   licks along the top edge; "water" is a flowing jet that sheds drops and splashes. Add a line to add a spell. */
 const SPELLS = {
   expelliarmus: ["#FF2D2D", "Expelliarmus!", "strike"],
   vermillious: ["#FF2D2D", "Vermillious!", "strike"],
   avadakedavra: ["#22E052", "Avada Kedavra!", "curse"],
-  aguamenti: ["#38BDF8", "Aguamenti! Keep water away from the breadboard."],
-  incendio: ["#FF7A1A", "Incendio! That resistor is getting warm."],
+  aguamenti: ["#38BDF8", "Aguamenti! Keep water away from the breadboard.", "water"],
+  incendio: ["#FF7A1A", "Incendio! That resistor is getting warm.", "fire"],
 };
 const BOLT = { charge: .22, hit: .8, release: 1.15, gone: 1.75, end: 2.9 };   // seconds after casting
 const STRIKE = { charge: .12, hit: .4, release: 1.05, gone: 1.4, end: 2.6 };
 const CURSE = { charge: .3, hit: .5, release: 1.5, gone: 1.85, end: 3.1 };   // gathers longer, hits faster, holds longer
+const FLOW = { charge: .2, hit: .75, release: 1.5, gone: 2, end: 3.2 };          // fire and water
+const FLAME = ["255,246,214", "255,196,64", "255,112,26", "205,42,16"];         // white-hot, yellow, orange, red
+const FLAME_LIGHT = ["255,206,90", "255,150,30", "235,80,20", "110,96,90"];     // on the light theme it ends in smoke
+/* soft round blobs, drawn once per colour and stamped many times (much faster than a gradient per flame) */
+const blobs = {};
+function blob(rgb) {
+  if (!blobs[rgb]) {
+    const c = blobs[rgb] = document.createElement("canvas"), x = c.getContext("2d");
+    c.width = c.height = 64;
+    const q = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    q.addColorStop(0, `rgba(${rgb},1)`); q.addColorStop(.4, `rgba(${rgb},.55)`); q.addColorStop(1, `rgba(${rgb},0)`);
+    x.fillStyle = q; x.fillRect(0, 0, 64, 64);
+  }
+  return blobs[rgb];
+}
 const canCast = () => !matchMedia("(pointer: fine)").matches || currentCursor() === "wand";
 const spell = { active: null, before: null, x: null, y: null, mouse: false, bolt: null, canvas: null };
 function castSpell(word) {
-  const [hex, msg, style] = SPELLS[word], fierce = style === "curse", strike = fierce || style === "strike";
+  const [hex, msg, style] = SPELLS[word], flow = style === "fire" || style === "water", fierce = style === "curse", strike = fierce || style === "strike";
   if (!spell.active) spell.before = localStorage.getItem("cc_accent");   // "finite" goes back to this
   spell.active = word;
   localStorage.setItem("cc_accent", hex);                                // saved now, shown when the beam lands
   const land = () => { fadeAccent(2400); showToast(msg + " Type finite to undo."); };
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) { spell.bolt = null; land(); return; }
   const running = !!spell.bolt, o = boltOrigin();
-  spell.bolt = { hex, strike, fierce, T: fierce ? CURSE : strike ? STRIKE : BOLT, arcs: [], arcAt: -1, land, landed: false, t0: performance.now(), last: 0, ox: o.x, oy: o.y, embers: [],
+  spell.bolt = { hex, strike, fierce, style: flow ? style : null, parts: [], T: fierce ? CURSE : strike ? STRIKE : flow ? FLOW : BOLT, arcs: [], arcAt: -1, land, landed: false, t0: performance.now(), last: 0, ox: o.x, oy: o.y, embers: [],
     tx: Math.max(innerWidth * .07, Math.min(innerWidth * .93, spell.mouse ? o.x - (strike ? o.y : Math.max(160, o.y * .55)) : innerWidth * (strike ? .62 : .5))) };
   if (!running) requestAnimationFrame(drawBolt);
 }
@@ -307,7 +322,7 @@ function shakePage() {
 function boltOrigin() { return spell.mouse && spell.x !== null ? { x: spell.x, y: spell.y } : { x: innerWidth / 2, y: innerHeight }; }
 function drawBolt(now) {
   const b = spell.bolt, W = innerWidth, H = innerHeight;
-  if (!b || now - b.t0 > b.T.end * 1000) {
+  if (!b || (now - b.t0 > b.T.end * 1000 && !b.parts.length)) {
     spell.bolt = null;
     if (spell.canvas) { spell.canvas.remove(); spell.canvas = null; }
     return;
@@ -325,7 +340,8 @@ function drawBolt(now) {
   g.setTransform(k, 0, 0, k, 0, 0);
   g.clearRect(0, 0, W, H);
   const light = currentTheme() === "light";
-  g.globalCompositeOperation = light ? "source-over" : "lighter";
+  g.globalCompositeOperation = light || b.style === "water" ? "source-over" : "lighter";   // water is not a light
+  const rate = (innerWidth < 640 ? .55 : 1) * dt * 60;                    // particles per frame, fewer on phones
   const rgb = hexRgb(b.hex).join(","), hot = hexRgb(mixHex(b.hex, "#FFFFFF", .86)).join(",");
   const warm = hexRgb(mixHex(b.hex, "#FFE0B8", .5)).join(",");
   const span = (from, to) => Math.max(0, Math.min(1, (t - from) / (to - from)));
@@ -347,6 +363,7 @@ function drawBolt(now) {
     const v = 1 - u, env = Math.sin(Math.PI * Math.min(1, u * 1.02)) ** .7;
     const dx = 2 * v * (cx - ox) + 2 * u * (tx - cx), dy = 2 * v * (cy - oy) + 2 * u * (0 - cy), d = Math.hypot(dx, dy) || 1;
     let off = b.strike ? (Math.sin(u * 31 - t * 47) * 2.2 + Math.sin(u * 73 - t * 83 + 1) * 1.3) * (b.fierce ? 2 : 1)
+      : b.style === "water" ? Math.sin(u * 6 - t * 7) * 8 + Math.sin(u * 13 - t * 10 + 1) * 2.5   // a slow, rolling wave
       : Math.sin(u * 9 - t * 11) * 5 + Math.sin(u * 21 - t * 19 + 1) * 2.4;
     if (strand) off += Math.sin(u * 17 - t * 14 + strand * Math.PI) * 11;
     off *= env || 0;
@@ -362,7 +379,44 @@ function drawBolt(now) {
     g.beginPath(); L.concat(R.reverse()).forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
     g.closePath(); g.fillStyle = fill; g.fill();
   };
-  if (head > tail) {
+  const tangent = (core, i) => {
+    const a = core[Math.max(0, i - 1)], c = core[Math.min(70, i + 1)], d = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1;
+    return [(c[0] - a[0]) / d, (c[1] - a[1]) / d];
+  };
+  const flame = (x, y, vx, vy, big) => b.parts.push({ kind: "flame", x, y, vx, vy, age: 0, life: .3 + Math.random() * .45,
+    r0: 3 + Math.random() * 3, r1: (big ? 24 : 13) + Math.random() * 12, seed: Math.random() * 7 });
+  const drop = (x, y, vx, vy, r, life) => b.parts.push({ kind: "drop", x, y, vx, vy, age: 0, life, r });
+  if (head > tail && b.style) {
+    const core = Array.from({ length: 71 }, (_, i) => at(tail + (head - tail) * i / 70, 0)), fade = 1 - tail * .6;
+    if (b.style === "fire") {
+      // flames pour off the stream along its direction, swell, rise and burn out from white-hot to red
+      const puff = (i, big) => {
+        const [x, y] = core[i], [ux, uy] = tangent(core, i), v = 40 + Math.random() * 110;
+        flame(x + (Math.random() - .5) * 6, y + (Math.random() - .5) * 6, ux * v + (Math.random() - .5) * 70, uy * v + (Math.random() - .5) * 70, big);
+      };
+      for (let k = Math.random(); k < 16 * rate; k++) puff(Math.floor(Math.random() * 70), false);
+      if (!b.landed) for (let k = Math.random(); k < 6 * rate; k++) puff(70 - Math.floor(Math.random() * 4), true);   // the fireball in front
+      ribbon(core, 9, `rgba(255,140,40,${(light ? .45 : .3) * fade})`);
+      ribbon(core, 3, `rgba(${light ? "255,170,60" : "255,236,190"},${.85 * fade})`);
+    } else {
+      // a jet of water: see-through body, a shine down one side, streaks running along it, drops falling off it
+      ribbon(core, 16, `rgba(${rgb},${(light ? .45 : .34) * fade})`);
+      ribbon(core, 7, `rgba(${rgb},${.6 * fade})`);
+      ribbon(core.map(([x, y, nx, ny]) => [x + nx * 2.8, y + ny * 2.8, nx, ny]), 1.5, `rgba(255,255,255,${(light ? .7 : .55) * fade})`);
+      g.lineCap = "round"; g.lineWidth = 1.6; g.strokeStyle = `rgba(${hot},${.75 * fade})`;
+      for (let k = 0; k < 7; k++) {
+        const i0 = Math.floor(((t * 1.3 + k / 7) % 1) * 64), o = Math.sin(k * 2.1) * 3;
+        g.beginPath();
+        for (let i = i0; i <= i0 + 6; i++) { const [x, y, nx, ny] = core[i]; i === i0 ? g.moveTo(x + nx * o, y + ny * o) : g.lineTo(x + nx * o, y + ny * o); }
+        g.stroke();
+      }
+      if (!b.landed) { const [hx, hy] = core[70]; g.fillStyle = `rgba(${rgb},.75)`; g.beginPath(); g.arc(hx, hy, 7, 0, 7); g.fill(); }
+      for (let k = Math.random(); k < 1.1 * rate; k++) {
+        const i = 8 + Math.floor(Math.random() * 62), [x, y, nx, ny] = core[i], [ux, uy] = tangent(core, i), side = Math.random() * 2 - 1;
+        drop(x + nx * side * 6, y + ny * side * 6, ux * (60 + Math.random() * 140) + nx * side * 90, uy * (60 + Math.random() * 140) + ny * side * 90, .9 + Math.random() * 1.3, .45 + Math.random() * .4);   // fine spray
+      }
+    }
+  } else if (head > tail) {
     const line = strand => Array.from({ length: 71 }, (_, i) => at(tail + (head - tail) * i / 70, strand));
     const core = line(0), pulse = .92 + .08 * Math.sin(t * 38), fade = 1 - tail * .6;
     const big = b.fierce ? 1.7 : 1;
@@ -408,7 +462,34 @@ function drawBolt(now) {
   orb(ox, oy, (20 + 34 * soft(span(0, T.charge))) * (b.fierce ? 1.6 : 1), .9 * soft(span(0, T.charge)) * (1 - span(T.release, T.release + .3)));
 
   if (t >= T.hit && !b.landed) { b.landed = true; b.land(); if (b.fierce) shakePage(); }
-  if (b.landed) {
+  if (b.landed && b.style === "fire" && t < T.hit + 1.3) {
+    // the fire catches along the top edge and spreads both ways, the flames clinging to it
+    const spread = (W * .15 + W * soft(span(T.hit, T.hit + 1.1))) * .5;
+    for (let k = Math.random(); k < 12 * rate; k++) {
+      const x = tx + (Math.random() * 2 - 1) * spread;
+      flame(x, 2 + Math.random() * 4, Math.sign(x - tx) * Math.random() * 80, 20 + Math.random() * 90, Math.random() < .4);
+    }
+  }
+  if (b.landed && b.style === "water") {
+    if (!b.splashed) {                                                      // splash: a burst of drops falls back down
+      b.splashed = true;
+      for (let k = 0; k < (W < 640 ? 18 : 30); k++) drop(tx, 3, (Math.random() * 2 - 1) * 300, 40 + Math.random() * 260, 1 + Math.random() * 2, .7 + Math.random() * .5);
+    }
+    // the water runs out along the top edge as a wavy sheet, thins out and drips
+    const a = 1 - soft(span(T.hit + .6, T.end)), r = 40 + (Math.max(tx, W - tx) + 100) * (1 - (1 - span(T.hit, T.end - .6)) ** 3);
+    const depth = x => (3 + 6 * (1 - Math.abs(x - tx) / r)) * a * (1 + .35 * Math.sin(x * .045 - t * 6));
+    if (a > 0) {
+      g.beginPath(); g.moveTo(tx - r, 0);
+      for (let x = tx - r; x <= tx + r; x += 8) g.lineTo(x, depth(x));
+      g.lineTo(tx + r, 0); g.closePath();
+      g.fillStyle = `rgba(${rgb},${(light ? .5 : .4) * a})`; g.fill();
+      g.beginPath();
+      for (let x = tx - r; x <= tx + r; x += 8) x === tx - r ? g.moveTo(x, depth(x)) : g.lineTo(x, depth(x));
+      g.strokeStyle = `rgba(${light ? rgb : hot},${.7 * a})`; g.lineWidth = 1.2; g.stroke();
+      for (let k = Math.random(); k < .35 * rate * a; k++) { const x = tx + (Math.random() * 2 - 1) * r; drop(x, depth(x), 0, 20, 1.2 + Math.random() * 1.4, .9); }
+    }
+  }
+  if (b.landed && b.style !== "water") {
     // the light runs out along the top edge in both directions
     const a = 1 - soft(span(T.hit + .5, T.end)), r = 60 + (Math.max(tx, W - tx) + 200) * (1 - (1 - span(T.hit, T.end - .5)) ** 3);
     const wash = g.createLinearGradient(tx - r, 0, tx + r, 0);
@@ -423,6 +504,26 @@ function drawBolt(now) {
     }
     orb(tx, 0, b.fierce ? 220 : 120, .9 * (1 - soft(span(T.hit, T.gone))));
   }
+  // flames and drops
+  b.parts = b.parts.filter(p => (p.age += dt) < p.life && p.y < H + 20);
+  for (const p of b.parts) {
+    const q = p.age / p.life;
+    if (p.kind === "flame") {
+      const drag = Math.exp(-2.6 * dt);
+      p.vx *= drag; p.vy = p.vy * drag - 260 * dt;                           // hot air rises
+      p.x += p.vx * dt + Math.sin(p.age * 17 + p.seed) * 26 * dt; p.y += p.vy * dt;
+      const r = p.r0 + (p.r1 - p.r0) * Math.sqrt(q), col = (light ? FLAME_LIGHT : FLAME)[Math.min(3, Math.floor(q * 4))];
+      g.globalAlpha = (1 - q) ** .8 * (light ? .42 : .5) * (.8 + Math.random() * .2);
+      g.drawImage(blob(col), p.x - r, p.y - r, r * 2, r * 2);
+    } else {
+      p.vy += 1100 * dt; p.x += p.vx * dt; p.y += p.vy * dt;                 // falls, stretched along its path
+      g.globalAlpha = (1 - q) ** 1.5;
+      g.lineCap = "round"; g.lineWidth = p.r * 2; g.strokeStyle = `rgba(${rgb},.8)`;
+      g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x - p.vx * .012, p.y - p.vy * .012); g.stroke();
+      g.fillStyle = "rgba(255,255,255,.85)"; g.beginPath(); g.arc(p.x - p.r * .3, p.y - p.r * .3, p.r * .4, 0, 7); g.fill();
+    }
+  }
+  g.globalAlpha = 1;
   b.embers = b.embers.filter(e => (e.age += dt) < e.life);
   for (const e of b.embers) {
     e.x += e.vx * dt; e.y += e.vy * dt;
